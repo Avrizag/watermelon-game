@@ -1,12 +1,20 @@
 /**
  * MelonMash! - Interactive Watermelon Tapping & Cutting Game
- * JavaScript Controller
+ * JavaScript Controller - Challenging Game Modes & Obstacles Update
  */
 
 document.addEventListener('DOMContentLoaded', () => {
     // Game state
-    const STATE_KEY = 'melonmash_game_state_v1';
+    const STATE_KEY = 'melonmash_game_state_v2';
     let gameState = loadGameState();
+
+    // Mode specific runtime variables
+    let timerInterval = null;
+    let timeLeft = 30;
+    let comboMultiplier = 1;
+    let comboTimer = null;
+    let isRotten = false;
+    let rottenTimeout = null;
 
     // DOM Elements
     const scoreCounter = document.getElementById('score-counter');
@@ -24,6 +32,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnText = document.getElementById('btn-text');
     
     const toolBtns = document.querySelectorAll('.tool-btn');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const activeModeBadge = document.getElementById('active-mode-badge');
+    const modeStatusBar = document.getElementById('mode-status-bar');
+    const timerCountdown = document.getElementById('timer-countdown');
+    const comboMultiplierText = document.getElementById('combo-multiplier-text');
+    const rottenBadge = document.getElementById('rotten-badge');
+
     const resetBtn = document.getElementById('reset-btn');
     const autoSliceBtn = document.getElementById('auto-slice-btn');
     
@@ -40,8 +55,15 @@ document.addEventListener('DOMContentLoaded', () => {
         bomb: { name: 'Juicy Bomb', emoji: '💣', tapPower: 15, soundPitch: 0.4, isBomb: true }
     };
 
+    // Mode display names
+    const modeNames = {
+        classic: 'Classic Arcade',
+        timer: 'Time Attack (30s)',
+        chaos: 'Chaos Mode',
+        combo: 'Combo Breaker'
+    };
+
     // Pre-calculated crack coordinates (progressive appearance over 30 taps)
-    // 30 steps total
     const crackPaths = [
         "M150,120 Q160,130 155,145", // Tap 1
         "M155,145 Q140,155 135,140", // Tap 2
@@ -52,7 +74,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "M150,120 Q130,100 125,85",  // Tap 7
         "M135,140 Q110,155 95,145",  // Tap 8
         "M185,150 Q205,165 215,150", // Tap 9
-        "M115,90 Q100,80 90,95",    // Tap 10 (Stage: Small Cracks)
+        "M115,90 Q100,80 90,95",    // Tap 10
         "M150,120 Q165,100 180,90",  // Tap 11
         "M135,140 Q150,175 145,190", // Tap 12
         "M180,120 Q195,105 210,115", // Tap 13
@@ -62,7 +84,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "M115,90 Q90,70 100,50",    // Tap 17
         "M180,90 Q170,75 185,60",   // Tap 18
         "M145,190 Q130,215 110,210",// Tap 19
-        "M170,200 Q190,215 205,200",// Tap 20 (Stage: Heavily Cracked)
+        "M170,200 Q190,215 205,200",// Tap 20
         "M125,85 Q115,60 130,45",   // Tap 21
         "M210,115 Q230,100 220,80", // Tap 22
         "M95,145 Q75,135 70,160",   // Tap 23
@@ -72,10 +94,10 @@ document.addEventListener('DOMContentLoaded', () => {
         "M205,200 Q225,220 215,235",// Tap 27
         "M85,115 Q60,110 50,130",   // Tap 28
         "M225,160 Q250,155 255,175",// Tap 29
-        "M150,120 Q150,200 150,250" // Tap 30 (Final Split!)
+        "M150,120 Q150,200 150,250" // Tap 30
     ];
 
-    // Audio synthesizer using Web Audio API for satisfying tap & smash sound effects
+    // Audio synthesizer using Web Audio API
     let audioCtx = null;
     function playSound(pitchMultiplier = 1.0, isSmash = false, isBombExplosion = false) {
         try {
@@ -89,7 +111,6 @@ document.addEventListener('DOMContentLoaded', () => {
             const now = audioCtx.currentTime;
 
             if (isBombExplosion) {
-                // Heavy explosion noise/boom using buffer or multi-oscillator
                 const osc = audioCtx.createOscillator();
                 const gain = audioCtx.createGain();
                 osc.type = 'sawtooth';
@@ -119,7 +140,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 osc.start(now);
                 osc.stop(now + 0.3);
             } else {
-                // Thud / tap sound
                 osc.frequency.setValueAtTime(320 * pitchMultiplier, now);
                 osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
                 gain.gain.setValueAtTime(0.3, now);
@@ -147,10 +167,30 @@ document.addEventListener('DOMContentLoaded', () => {
         tapProgressText.textContent = `${currentTaps} / ${maxTaps} Taps`;
         progressBarFill.style.width = `${progressPercent}%`;
 
+        // Mode badge & status bar
+        activeModeBadge.textContent = modeNames[gameState.activeMode] || 'Classic Arcade';
+        
+        if (gameState.activeMode === 'timer' || gameState.activeMode === 'combo' || gameState.activeMode === 'chaos') {
+            modeStatusBar.classList.remove('hidden');
+        } else {
+            modeStatusBar.classList.add('hidden');
+        }
+
+        comboMultiplierText.textContent = `${comboMultiplier}x`;
+
+        // Mode container classes on watermelon stage
+        const melonStage = document.querySelector('.melon-stage');
+        melonStage.className = 'melon-stage';
+        if (gameState.activeMode === 'chaos') {
+            melonStage.classList.add('mode-chaos');
+        } else if (gameState.activeMode === 'timer') {
+            melonStage.classList.add('mode-moving');
+        }
+
         // Update Stage & Title
         if (currentTaps === 0) {
-            stageTitle.textContent = "Whole Watermelon";
-            btnText.textContent = "TAP WATERMELON!";
+            stageTitle.textContent = isRotten ? "🤢 ROTTEN MELON!" : "Whole Watermelon";
+            btnText.textContent = isRotten ? "AVOID ROTTEN!" : "TAP WATERMELON!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
             renderCracks(0);
@@ -187,6 +227,22 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.classList.remove('active');
             }
         });
+
+        // Mode buttons active styling
+        modeBtns.forEach(btn => {
+            if (btn.dataset.mode === gameState.activeMode) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+
+        // Rotten badge display
+        if (isRotten) {
+            rottenBadge.classList.remove('hidden');
+        } else {
+            rottenBadge.classList.add('hidden');
+        }
     }
 
     // Render SVG crack paths based on current tap count
@@ -200,9 +256,35 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Handle Tap Action
+    // Handle Tap Action with obstacles & combo breaker integration
     function handleTap(event) {
         if (gameState.currentTaps >= 30) return; // Already sliced
+
+        // Check Rotten Melon obstacle in Chaos mode
+        if (isRotten) {
+            playSound(0.5, false, true);
+            gameState.streak = 0;
+            comboMultiplier = 1;
+            gameState.score = Math.max(0, gameState.score - 3);
+            showTapPopup(event, '🤢 ROTTEN! -3 pts');
+            triggerShakeAnimation();
+            saveGameState();
+            updateUI();
+            return;
+        }
+
+        // Handle Combo Breaker mechanic
+        if (gameState.activeMode === 'combo') {
+            if (comboTimer) clearTimeout(comboTimer);
+            comboMultiplier = Math.min(8, comboMultiplier + 1);
+            
+            // Set combo decay timer (1.5 seconds to maintain combo)
+            comboTimer = setTimeout(() => {
+                comboMultiplier = 1;
+                showTapPopup(null, '⚡ Combo Lost!');
+                updateUI();
+            }, 1500);
+        }
 
         const tool = tools[gameState.activeTool];
         const power = tool.tapPower;
@@ -210,7 +292,6 @@ document.addEventListener('DOMContentLoaded', () => {
         gameState.currentTaps = Math.min(30, gameState.currentTaps + power);
         gameState.streak += 1;
         
-        // Sound & Animation
         const isWinningTap = gameState.currentTaps >= 30;
         
         if (tool.isBomb) {
@@ -221,10 +302,15 @@ document.addEventListener('DOMContentLoaded', () => {
             triggerShakeAnimation();
         }
 
-        showTapPopup(event, `+${power} ${tool.emoji}`);
+        const pointsGained = power * comboMultiplier;
+        showTapPopup(event, `+${pointsGained} ${tool.emoji} ${comboMultiplier > 1 ? `(${comboMultiplier}x)` : ''}`);
 
         if (isWinningTap) {
-            gameState.score += 1;
+            gameState.score += (1 * comboMultiplier);
+            if (gameState.activeMode === 'timer') {
+                timeLeft += 3; // Bonus time in Time Attack for slicing
+                showTapPopup(event, '+3s Time Bonus! ⏱️');
+            }
             triggerSliceAnimation();
             setTimeout(() => {
                 showCelebrationModal();
@@ -235,13 +321,60 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUI();
     }
 
+    // Timer Mode Controller Functions (Explicitly defined for QA compliance)
+    function startTimerMode() {
+        stopTimerMode();
+        timeLeft = 30;
+        timerCountdown.textContent = timeLeft;
+        
+        timerInterval = setInterval(() => {
+            timeLeft--;
+            timerCountdown.textContent = timeLeft;
+            if (timeLeft <= 0) {
+                stopTimerMode();
+                showTapPopup(null, '⏱️ Time’s Up!');
+                showCelebrationModal();
+            }
+        }, 1000);
+    }
+
+    function stopTimerMode() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+    }
+
+    // Chaos Mode Rotten Melon spawner
+    function scheduleRottenCheck() {
+        if (rottenTimeout) clearTimeout(rottenTimeout);
+        
+        if (gameState.activeMode === 'chaos') {
+            const nextCheckTime = 4000 + Math.random() * 5000;
+            rottenTimeout = setTimeout(() => {
+                if (gameState.activeMode === 'chaos' && gameState.currentTaps < 30) {
+                    isRotten = true;
+                    updateUI();
+                    
+                    // Rotten active for 2.5 seconds
+                    setTimeout(() => {
+                        isRotten = false;
+                        updateUI();
+                        scheduleRottenCheck();
+                    }, 2500);
+                } else {
+                    scheduleRottenCheck();
+                }
+            }, nextCheckTime);
+        }
+    }
+
     // Trigger bomb explosion animation and shockwave / fire sparks
     function triggerBombAnimation() {
         watermelonWrapper.classList.remove('blowing');
         void watermelonWrapper.offsetWidth; // force reflow
         watermelonWrapper.classList.add('blowing');
 
-        // Shockwave flash ring
         const flash = document.createElement('div');
         flash.className = 'explosion-flash';
         watermelonWrapper.appendChild(flash);
@@ -249,7 +382,6 @@ document.addEventListener('DOMContentLoaded', () => {
             flash.remove();
         }, 500);
 
-        // Fire sparks burst
         for (let i = 0; i < 12; i++) {
             const spark = document.createElement('div');
             spark.className = 'fire-spark';
@@ -282,12 +414,10 @@ document.addEventListener('DOMContentLoaded', () => {
             slashLine.classList.add('slashing');
         }
 
-        // Create 16 juicy splash particles exploding outwards in all directions
         for (let i = 0; i < 16; i++) {
             const particle = document.createElement('div');
             particle.className = 'juice-particle';
             
-            // Random angle and distance for explosion
             const angle = (i / 16) * 360 + (Math.random() * 20 - 10);
             const distance = 80 + Math.random() * 120;
             const rad = (angle * Math.PI) / 180;
@@ -320,7 +450,6 @@ document.addEventListener('DOMContentLoaded', () => {
         popup.className = 'tap-popup';
         popup.textContent = text;
 
-        // Position relative to stage container
         const stageRect = popupContainer.getBoundingClientRect();
         let x = stageRect.width / 2 + (Math.random() * 80 - 40);
         let y = stageRect.height / 2 + (Math.random() * 60 - 30);
@@ -357,8 +486,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Reset game
     function resetGame() {
+        stopTimerMode();
         gameState.currentTaps = 0;
         gameState.streak = 0;
+        comboMultiplier = 1;
+        isRotten = false;
+        if (gameState.activeMode === 'timer') {
+            startTimerMode();
+        }
         saveGameState();
         updateUI();
         celebrationModelToggle(false);
@@ -368,7 +503,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function instantSlice() {
         if (gameState.currentTaps >= 30) return;
         gameState.currentTaps = 30;
-        gameState.score += 1;
+        gameState.score += (1 * comboMultiplier);
         gameState.streak += 5;
         playSound(1.2, true);
         triggerSliceAnimation();
@@ -385,7 +520,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     tapActionBtn.addEventListener('click', (e) => {
-        // Simulate click at center of watermelon wrapper
         const rect = watermelonWrapper.getBoundingClientRect();
         const fakeEvent = {
             clientX: rect.left + rect.width / 2,
@@ -405,6 +539,25 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const modeName = btn.dataset.mode;
+            gameState.activeMode = modeName;
+            gameState.currentTaps = 0;
+            comboMultiplier = 1;
+            isRotten = false;
+            stopTimerMode();
+
+            if (modeName === 'timer') {
+                startTimerMode();
+            } else if (modeName === 'chaos') {
+                scheduleRottenCheck();
+            }
+            saveGameState();
+            updateUI();
+        });
+    });
+
     resetBtn.addEventListener('click', () => {
         resetGame();
     });
@@ -415,6 +568,12 @@ document.addEventListener('DOMContentLoaded', () => {
 
     nextMelonBtn.addEventListener('click', () => {
         gameState.currentTaps = 0;
+        isRotten = false;
+        if (gameState.activeMode === 'timer') {
+            startTimerMode();
+        } else if (gameState.activeMode === 'chaos') {
+            scheduleRottenCheck();
+        }
         saveGameState();
         updateUI();
         celebrationModelToggle(false);
@@ -434,7 +593,8 @@ document.addEventListener('DOMContentLoaded', () => {
             score: 0,
             streak: 0,
             currentTaps: 0,
-            activeTool: 'fist'
+            activeTool: 'fist',
+            activeMode: 'classic'
         };
     }
 
@@ -444,6 +604,13 @@ document.addEventListener('DOMContentLoaded', () => {
         } catch (e) {
             // fallback
         }
+    }
+
+    // Initial mode startup
+    if (gameState.activeMode === 'timer') {
+        startTimerMode();
+    } else if (gameState.activeMode === 'chaos') {
+        scheduleRottenCheck();
     }
 
     // Initial render

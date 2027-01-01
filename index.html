@@ -27,7 +27,7 @@
             </div>
             <div class="stats-card">
                 <div class="stat-item">
-                    <span class="stat-label">Slices Unlocked</span>
+                    <span class="stat-label">Slices</span>
                     <span id="score-counter" class="stat-value">0</span>
                 </div>
                 <div class="stat-item">
@@ -39,6 +39,38 @@
 
         <!-- Main Game Arena -->
         <main class="game-arena">
+            <!-- Game Mode Selector Card -->
+            <div class="mode-selector-card">
+                <div class="mode-selector-header">
+                    <span class="mode-selector-title">🎮 Game Mode</span>
+                    <span id="active-mode-badge" class="mode-badge">Classic Arcade</span>
+                </div>
+                <div class="mode-buttons">
+                    <button class="mode-btn active" data-mode="classic">
+                        <span>🍉</span> Classic
+                    </button>
+                    <button class="mode-btn" data-mode="timer">
+                        <span>⏱️</span> Time Attack (30s)
+                    </button>
+                    <button class="mode-btn" data-mode="chaos">
+                        <span>🌪️</span> Chaos (Moving + Rotten)
+                    </button>
+                    <button class="mode-btn" data-mode="combo">
+                        <span>⚡</span> Combo Breaker
+                    </button>
+                </div>
+            </div>
+
+            <!-- Timer / Mode Info Bar -->
+            <div id="mode-status-bar" class="mode-status-bar hidden">
+                <div class="timer-display">
+                    <span class="timer-icon">⏳</span> Time Left: <strong id="timer-countdown">30</strong>s
+                </div>
+                <div class="combo-display">
+                    Multiplier: <strong id="combo-multiplier-text">1x</strong>
+                </div>
+            </div>
+
             <!-- Progress Bar Card -->
             <div class="progress-card">
                 <div class="progress-info">
@@ -55,7 +87,7 @@
                 <!-- Floating damage popups container -->
                 <div id="popup-container" class="popup-container"></div>
 
-                <!-- Watermelon wrapper for shaking & cutting -->
+                <!-- Watermelon wrapper for shaking, moving & cutting -->
                 <div id="watermelon-wrapper" class="watermelon-wrapper">
                     <!-- Dramatic blade slice line effect -->
                     <div id="slash-line" class="slash-line"></div>
@@ -84,7 +116,7 @@
 
                             <!-- Main Body -->
                             <g filter="url(#shadow)">
-                                <ellipse cx="150" cy="150" rx="115" ry="105" fill="url(#melonGrad)" />
+                                <ellipse id="melon-body-ellipse" cx="150" cy="150" rx="115" ry="105" fill="url(#melonGrad)" />
                                 
                                 <!-- Stripes -->
                                 <path d="M110,40 Q130,150 100,260" stroke="url(#stripeGrad)" stroke-width="18" stroke-linecap="round" fill="none" />
@@ -104,6 +136,12 @@
                             <!-- Progressive Cracks Layer -->
                             <g id="crack-layer" class="crack-layer"></g>
                         </svg>
+
+                        <!-- Rotten Melon Overlay Badge (Chaos Mode Obstacle) -->
+                        <div id="rotten-badge" class="rotten-badge hidden" title="Rotten Melon! Do not tap!">
+                            <span class="rotten-icon">🤢</span>
+                            <span class="rotten-text">ROTTEN!</span>
+                        </div>
                     </div>
 
                     <!-- Cut Open Pieces State (30th tap / Sliced) -->
@@ -111,15 +149,10 @@
                         <!-- Left Half -->
                         <div class="melon-half left-half">
                             <svg viewBox="0 0 160 220" class="half-svg">
-                                <!-- Outer rind left -->
                                 <path d="M150,10 C150,10 30,30 30,110 C30,190 150,210 150,210 L150,10 Z" fill="#36751c" />
-                                <!-- White rind layer -->
                                 <path d="M143,22 C143,22 45,38 45,110 C45,182 143,198 143,198 L143,22 Z" fill="#d9eed1" />
-                                <!-- Red flesh -->
                                 <path d="M136,32 C136,32 58,45 58,110 C58,175 136,188 136,188 L136,32 Z" fill="#ff3b47" />
-                                <!-- Flesh texture highlights -->
                                 <path d="M120,50 C90,60 80,100 110,150" stroke="#ff6b75" stroke-width="6" fill="none" opacity="0.6"/>
-                                <!-- Seeds -->
                                 <ellipse cx="95" cy="80" rx="4" ry="7" fill="#2d150b" transform="rotate(25 95 80)"/>
                                 <ellipse cx="110" cy="120" rx="4" ry="7" fill="#2d150b" transform="rotate(-15 110 120)"/>
                                 <ellipse cx="85" cy="150" rx="4" ry="7" fill="#2d150b" transform="rotate(40 85 150)"/>
@@ -129,15 +162,10 @@
                         <!-- Right Half -->
                         <div class="melon-half right-half">
                             <svg viewBox="0 0 160 220" class="half-svg">
-                                <!-- Outer rind right -->
                                 <path d="M10,10 C10,10 130,30 130,110 C130,190 10,210 10,210 L10,10 Z" fill="#36751c" />
-                                <!-- White rind layer -->
                                 <path d="M17,22 C17,22 115,38 115,110 C115,182 17,198 17,198 L17,22 Z" fill="#d9eed1" />
-                                <!-- Red flesh -->
                                 <path d="M24,32 C24,32 102,45 102,110 C102,175 24,188 24,188 L24,32 Z" fill="#ff3b47" />
-                                <!-- Flesh texture highlights -->
                                 <path d="M40,50 C70,60 80,100 50,150" stroke="#ff6b75" stroke-width="6" fill="none" opacity="0.6"/>
-                                <!-- Seeds -->
                                 <ellipse cx="65" cy="85" rx="4" ry="7" fill="#2d150b" transform="rotate(-25 65 85)"/>
                                 <ellipse cx="50" cy="125" rx="4" ry="7" fill="#2d150b" transform="rotate(15 50 125)"/>
                                 <ellipse cx="75" cy="145" rx="4" ry="7" fill="#2d150b" transform="rotate(-40 75 145)"/>
@@ -187,7 +215,7 @@
                         <span class="tool-emoji">💣</span>
                         <div class="tool-info">
                             <strong>Juicy Bomb</strong>
-                            <small>15 Damage Explosion</small>
+                            <small>15 Damage</small>
                         </div>
                     </button>
                 </div>
@@ -196,7 +224,7 @@
                         🔄 Reset Game
                     </button>
                     <button id="auto-slice-btn" class="secondary-btn">
-                        ⚡ Instant Cut (Cheat)
+                        ⚡ Instant Cut
                     </button>
                 </div>
             </div>
@@ -207,7 +235,7 @@
             <div class="modal-content">
                 <div class="celebration-badge">🎉 SPLASH! 🎉</div>
                 <h2>Watermelon Sliced Open!</h2>
-                <p>Juicy perfection! You successfully cracked open the watermelon with 30 taps!</p>
+                <p>Juicy perfection! You successfully cracked open the watermelon!</p>
                 <div class="modal-stats">
                     <div class="modal-stat">
                         <span>Total Slices</span>
