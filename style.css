@@ -1,0 +1,616 @@
+/* ==========================================
+   MelonMash! - Modern & Cool Watermelon Game CSS
+   ========================================== */
+
+:root {
+    --primary: #ff3b47;
+    --primary-hover: #e02834;
+    --secondary: #245911;
+    --accent: #ffcc00;
+    --melon-green-light: #72c63d;
+    --melon-green-dark: #317215;
+    --bg-gradient: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 50%, #a5d6a7 100%);
+    --card-bg: rgba(255, 255, 255, 0.92);
+    --card-border: rgba(255, 255, 255, 0.6);
+    --text-main: #1f3619;
+    --text-muted: #53714b;
+    --shadow-soft: 0 10px 30px rgba(31, 54, 25, 0.12);
+    --shadow-hover: 0 15px 35px rgba(31, 54, 25, 0.18);
+    --radius-lg: 24px;
+    --radius-md: 16px;
+    --radius-sm: 12px;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Outfit', 'Fredoka', sans-serif;
+    background: var(--bg-gradient);
+    color: var(--text-main);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    overflow-x: hidden;
+    position: relative;
+}
+
+/* Background floating decorations */
+.bg-decorations {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.float-emoji {
+    position: absolute;
+    font-size: 2.5rem;
+    opacity: 0.15;
+    animation: floatAnim 6s ease-in-out infinite alternate;
+}
+
+@keyframes floatAnim {
+    0% { transform: translateY(0px) rotate(0deg); }
+    100% { transform: translateY(-25px) rotate(15deg); }
+}
+
+/* App container */
+.app-container {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 20px;
+}
+
+@media (min-width: 560px) {
+    .app-container {
+        min-height: auto;
+        margin: 20px auto;
+        border-radius: var(--radius-lg);
+        box-shadow: 0 20px 60px rgba(19, 54, 8, 0.2);
+        background: rgba(255, 255, 255, 0.7);
+        backdrop-filter: blur(12px);
+        border: 1px solid rgba(255, 255, 255, 0.8);
+    }
+}
+
+/* Header */
+.game-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    background: var(--card-bg);
+    padding: 16px 20px;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+    border: 1px solid var(--card-border);
+}
+
+.logo-area h1 {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--secondary);
+    letter-spacing: -0.5px;
+}
+
+.logo-area h1 span {
+    color: var(--primary);
+}
+
+.subtitle {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}
+
+.stats-card {
+    display: flex;
+    gap: 12px;
+}
+
+.stat-item {
+    background: #f1f8f0;
+    padding: 6px 10px;
+    border-radius: var(--radius-sm);
+    text-align: center;
+    min-width: 65px;
+    border: 1px solid #d4ebd0;
+}
+
+.stat-label {
+    display: block;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+}
+
+.stat-value {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--secondary);
+}
+
+/* Game Arena */
+.game-arena {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    flex: 1;
+}
+
+/* Progress Card */
+.progress-card {
+    background: var(--card-bg);
+    padding: 14px 20px;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+    border: 1px solid var(--card-border);
+}
+
+.progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: var(--text-main);
+}
+
+#tap-progress-text {
+    color: var(--secondary);
+    font-weight: 700;
+    font-family: 'Fredoka', sans-serif;
+}
+
+.progress-bar-track {
+    width: 100%;
+    height: 12px;
+    background: #e2f0df;
+    border-radius: 6px;
+    overflow: hidden;
+    box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+}
+
+.progress-bar-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #72c63d, #ff3b47);
+    border-radius: 6px;
+    transition: width 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Melon Stage */
+.melon-stage {
+    position: relative;
+    background: var(--card-bg);
+    border-radius: var(--radius-lg);
+    padding: 30px 20px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 360px;
+    box-shadow: var(--shadow-soft);
+    border: 1px solid var(--card-border);
+    overflow: hidden;
+}
+
+/* Watermelon Wrapper */
+.watermelon-wrapper {
+    position: relative;
+    width: 260px;
+    height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    user-select: none;
+    transition: transform 0.1s ease;
+}
+
+.watermelon-whole {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    filter: drop-shadow(0 15px 25px rgba(25, 61, 15, 0.25));
+    transition: transform 0.1s ease;
+}
+
+.melon-svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* Shake Animation */
+@keyframes shake {
+    0% { transform: translate(0, 0) rotate(0deg); }
+    20% { transform: translate(-8px, 4px) rotate(-4deg); }
+    40% { transform: translate(8px, -4px) rotate(4deg); }
+    60% { transform: translate(-6px, -2px) rotate(-2deg); }
+    80% { transform: translate(6px, 2px) rotate(2deg); }
+    100% { transform: translate(0, 0) rotate(0deg); }
+}
+
+.shaking {
+    animation: shake 0.35s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Progressive Cracks Styling */
+.crack-path {
+    stroke: #122b0a;
+    stroke-width: 3.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    fill: none;
+    filter: drop-shadow(0 1px 1px rgba(255,255,255,0.4));
+    opacity: 0.9;
+    animation: crackAppear 0.2s ease-out;
+}
+
+@keyframes crackAppear {
+    0% { stroke-dasharray: 200; stroke-dashoffset: 200; }
+    100% { stroke-dasharray: 200; stroke-dashoffset: 0; }
+}
+
+/* Cut Pieces State */
+.watermelon-pieces {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 15px;
+}
+
+.watermelon-pieces.hidden,
+.watermelon-whole.hidden {
+    display: none;
+}
+
+.melon-half {
+    width: 130px;
+    height: 180px;
+    filter: drop-shadow(0 12px 20px rgba(0,0,0,0.2));
+    transition: transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.left-half {
+    transform-origin: bottom right;
+    animation: splitLeft 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+.right-half {
+    transform-origin: bottom left;
+    animation: splitRight 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+@keyframes splitLeft {
+    0% { transform: translate(60px, 0) rotate(0deg) scale(0.8); opacity: 0; }
+    100% { transform: translate(-10px, -5px) rotate(-18deg) scale(1); opacity: 1; }
+}
+
+@keyframes splitRight {
+    0% { transform: translate(-60px, 0) rotate(0deg) scale(0.8); opacity: 0; }
+    100% { transform: translate(10px, -5px) rotate(18deg) scale(1); opacity: 1; }
+}
+
+.half-svg {
+    width: 100%;
+    height: 100%;
+}
+
+/* Slice shards floating particles */
+.slice-shard {
+    position: absolute;
+    font-size: 1.8rem;
+    pointer-events: none;
+    animation: shardFly 0.8s ease-out forwards;
+}
+
+.shard-1 { top: 20%; left: 30%; animation-name: shardFly1; }
+.shard-2 { top: 60%; left: 70%; animation-name: shardFly2; }
+.shard-3 { top: 70%; left: 25%; animation-name: shardFly3; }
+.shard-4 { top: 15%; right: 25%; animation-name: shardFly4; }
+
+@keyframes shardFly1 {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+    100% { transform: translate(-60px, -50px) rotate(-45deg) scale(1.2); opacity: 0; }
+}
+@keyframes shardFly2 {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+    100% { transform: translate(70px, 40px) rotate(60deg) scale(1.2); opacity: 0; }
+}
+@keyframes shardFly3 {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+    100% { transform: translate(-40px, 60px) rotate(-30deg) scale(1.2); opacity: 0; }
+}
+@keyframes shardFly4 {
+    0% { transform: translate(0, 0) scale(0.5); opacity: 1; }
+    100% { transform: translate(50px, -60px) rotate(45deg) scale(1.2); opacity: 0; }
+}
+
+/* Floating damage popups */
+.popup-container {
+    position: absolute;
+    top: 20px;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 10;
+}
+
+.tap-popup {
+    position: absolute;
+    font-family: 'Fredoka', sans-serif;
+    font-weight: 700;
+    font-size: 1.2rem;
+    color: var(--primary);
+    text-shadow: 0 2px 4px rgba(0,0,0,0.15);
+    animation: popupFloat 0.6s ease-out forwards;
+}
+
+@keyframes popupFloat {
+    0% { transform: translateY(0) scale(0.8); opacity: 1; }
+    100% { transform: translateY(-60px) scale(1.3); opacity: 0; }
+}
+
+/* Action Tap Button Overlay inside stage */
+.tap-action-btn {
+    margin-top: 16px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-hover));
+    color: white;
+    border: none;
+    padding: 12px 28px;
+    border-radius: 50px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(255, 59, 71, 0.35);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+}
+
+.tap-action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(255, 59, 71, 0.45);
+}
+
+.tap-action-btn:active {
+    transform: translateY(1px);
+}
+
+/* Controls Card */
+.controls-card {
+    background: var(--card-bg);
+    padding: 16px 20px;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-soft);
+    border: 1px solid var(--card-border);
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.tool-selector {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+}
+
+.tool-btn {
+    background: #f4faf2;
+    border: 2px solid #d4ebd0;
+    border-radius: var(--radius-sm);
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    text-align: center;
+}
+
+.tool-btn:hover {
+    background: #ebf6e9;
+    border-color: #a8dc9e;
+}
+
+.tool-btn.active {
+    background: #e1f3dc;
+    border-color: var(--secondary);
+    box-shadow: 0 4px 12px rgba(36, 89, 17, 0.15);
+}
+
+.tool-emoji {
+    font-size: 1.4rem;
+}
+
+.tool-info strong {
+    display: block;
+    font-size: 0.75rem;
+    color: var(--text-main);
+    font-weight: 700;
+}
+
+.tool-info small {
+    font-size: 0.62rem;
+    color: var(--text-muted);
+}
+
+.action-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.secondary-btn {
+    flex: 1;
+    background: #f0f7ed;
+    border: 1px solid #cce5c4;
+    color: var(--secondary);
+    padding: 10px;
+    border-radius: var(--radius-sm);
+    font-family: 'Outfit', sans-serif;
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.secondary-btn:hover {
+    background: #e2f0de;
+    border-color: #b0d8a5;
+}
+
+/* Modal */
+.modal-backdrop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(15, 35, 10, 0.6);
+    backdrop-filter: blur(6px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    animation: fadeIn 0.3s ease;
+}
+
+.modal-backdrop.hidden {
+    display: none;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.modal-content {
+    background: white;
+    padding: 35px 30px;
+    border-radius: var(--radius-lg);
+    text-align: center;
+    max-width: 400px;
+    width: 100%;
+    box-shadow: 0 25px 50px rgba(0,0,0,0.25);
+    animation: scaleUp 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes scaleUp {
+    from { transform: scale(0.8); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+}
+
+.celebration-badge {
+    display: inline-block;
+    background: #fff3cd;
+    color: #856404;
+    padding: 6px 14px;
+    border-radius: 50px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+    border: 1px solid #ffeeba;
+}
+
+.modal-content h2 {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.6rem;
+    color: var(--secondary);
+    margin-bottom: 10px;
+}
+
+.modal-content p {
+    font-size: 0.92rem;
+    color: var(--text-muted);
+    margin-bottom: 20px;
+    line-height: 1.4;
+}
+
+.modal-stats {
+    display: flex;
+    justify-content: center;
+    gap: 20px;
+    margin-bottom: 25px;
+    background: #f8faf6;
+    padding: 14px;
+    border-radius: var(--radius-sm);
+    border: 1px solid #e5ede2;
+}
+
+.modal-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.modal-stat span {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    font-weight: 600;
+}
+
+.modal-stat strong {
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.2rem;
+    color: var(--primary);
+}
+
+.primary-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--secondary), #317215);
+    color: white;
+    border: none;
+    padding: 14px 20px;
+    border-radius: 50px;
+    font-family: 'Fredoka', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 8px 20px rgba(36, 89, 17, 0.3);
+    transition: all 0.2s ease;
+}
+
+.primary-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 24px rgba(36, 89, 17, 0.4);
+}
+
+/* Footer info */
+.site-footer {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    font-weight: 500;
+}

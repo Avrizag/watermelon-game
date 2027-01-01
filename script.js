@@ -1,0 +1,351 @@
+/**
+ * MelonMash! - Interactive Watermelon Tapping & Cutting Game
+ * JavaScript Controller
+ */
+
+document.addEventListener('DOMContentLoaded', () => {
+    // Game state
+    const STATE_KEY = 'melonmash_game_state_v1';
+    let gameState = loadGameState();
+
+    // DOM Elements
+    const scoreCounter = document.getElementById('score-counter');
+    const streakCounter = document.getElementById('streak-counter');
+    const stageTitle = document.getElementById('stage-title');
+    const tapProgressText = document.getElementById('tap-progress-text');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    
+    const watermelonWrapper = document.getElementById('watermelon-wrapper');
+    const watermelonWhole = document.getElementById('watermelon-whole');
+    const watermelonPieces = document.getElementById('watermelon-pieces');
+    const crackLayer = document.getElementById('crack-layer');
+    const popupContainer = document.getElementById('popup-container');
+    const tapActionBtn = document.getElementById('tap-action-btn');
+    const btnText = document.getElementById('btn-text');
+    
+    const toolBtns = document.querySelectorAll('.tool-btn');
+    const resetBtn = document.getElementById('reset-btn');
+    const autoSliceBtn = document.getElementById('auto-slice-btn');
+    
+    const celebrationModal = document.getElementById('celebration-modal');
+    const nextMelonBtn = document.getElementById('next-melon-btn');
+    const modalScore = document.getElementById('modal-score');
+    const modalTool = document.getElementById('modal-tool');
+
+    // Tool configurations
+    const tools = {
+        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0 },
+        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4 },
+        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7 }
+    };
+
+    // Pre-calculated crack coordinates (progressive appearance over 30 taps)
+    // 30 steps total
+    const crackPaths = [
+        "M150,120 Q160,130 155,145", // Tap 1
+        "M155,145 Q140,155 135,140", // Tap 2
+        "M135,140 Q120,130 125,115", // Tap 3
+        "M155,145 Q170,160 185,150", // Tap 4
+        "M125,115 Q110,105 115,90",  // Tap 5
+        "M185,150 Q195,135 180,120", // Tap 6
+        "M150,120 Q130,100 125,85",  // Tap 7
+        "M135,140 Q110,155 95,145",  // Tap 8
+        "M185,150 Q205,165 215,150", // Tap 9
+        "M115,90 Q100,80 90,95",    // Tap 10 (Stage: Small Cracks)
+        "M150,120 Q165,100 180,90",  // Tap 11
+        "M135,140 Q150,175 145,190", // Tap 12
+        "M180,120 Q195,105 210,115", // Tap 13
+        "M125,115 Q100,125 85,115",  // Tap 14
+        "M155,145 Q160,180 170,200", // Tap 15
+        "M185,150 Q210,140 225,160", // Tap 16
+        "M115,90 Q90,70 100,50",    // Tap 17
+        "M180,90 Q170,75 185,60",   // Tap 18
+        "M145,190 Q130,215 110,210",// Tap 19
+        "M170,200 Q190,215 205,200",// Tap 20 (Stage: Heavily Cracked)
+        "M125,85 Q115,60 130,45",   // Tap 21
+        "M210,115 Q230,100 220,80", // Tap 22
+        "M95,145 Q75,135 70,160",   // Tap 23
+        "M215,150 Q240,165 230,185",// Tap 24
+        "M145,190 Q155,220 150,240",// Tap 25
+        "M110,210 Q90,225 100,240", // Tap 26
+        "M205,200 Q225,220 215,235",// Tap 27
+        "M85,115 Q60,110 50,130",   // Tap 28
+        "M225,160 Q250,155 255,175",// Tap 29
+        "M150,120 Q150,200 150,250" // Tap 30 (Final Split!)
+    ];
+
+    // Audio synthesizer using Web Audio API for satisfying tap & smash sound effects
+    let audioCtx = null;
+    function playSound(pitchMultiplier = 1.0, isSmash = false) {
+        try {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = isSmash ? 'triangle' : 'sine';
+            
+            const now = audioCtx.currentTime;
+            if (isSmash) {
+                osc.frequency.setValueAtTime(180 * pitchMultiplier, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else {
+                // Thud / tap sound
+                osc.frequency.setValueAtTime(320 * pitchMultiplier, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+        } catch (e) {
+            // Audio context not allowed without interaction or not supported
+        }
+    }
+
+    // Initialize UI from state
+    function updateUI() {
+        scoreCounter.textContent = gameState.score;
+        streakCounter.textContent = gameState.streak;
+        
+        const currentTaps = gameState.currentTaps;
+        const maxTaps = 30;
+        const progressPercent = Math.min(100, (currentTaps / maxTaps) * 100);
+        
+        tapProgressText.textContent = `${currentTaps} / ${maxTaps} Taps`;
+        progressBarFill.style.width = `${progressPercent}%`;
+
+        // Update Stage & Title
+        if (currentTaps === 0) {
+            stageTitle.textContent = "Whole Watermelon";
+            btnText.textContent = "TAP WATERMELON!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(0);
+        } else if (currentTaps < 10) {
+            stageTitle.textContent = "Fresh Watermelon";
+            btnText.textContent = "KEEP TAPPING!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else if (currentTaps < 20) {
+            stageTitle.textContent = "Cracking Melons";
+            btnText.textContent = "SMASH HARDER!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else if (currentTaps < 30) {
+            stageTitle.textContent = "Almost Split Open!";
+            btnText.textContent = "FINAL STRETCH!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else {
+            stageTitle.textContent = "Sliced Open! 🎉";
+            btnText.textContent = "WATERMELON SLICED!";
+            watermelonWhole.classList.add('hidden');
+            watermelonPieces.classList.remove('hidden');
+        }
+
+        // Active tool styling
+        toolBtns.forEach(btn => {
+            if (btn.dataset.tool === gameState.activeTool) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+    }
+
+    // Render SVG crack paths based on current tap count
+    function renderCracks(taps) {
+        crackLayer.innerHTML = '';
+        for (let i = 0; i < Math.min(taps, crackPaths.length); i++) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', crackPaths[i]);
+            path.setAttribute('class', 'crack-path');
+            crackLayer.appendChild(path);
+        }
+    }
+
+    // Handle Tap Action
+    function handleTap(event) {
+        if (gameState.currentTaps >= 30) return; // Already sliced
+
+        const tool = tools[gameState.activeTool];
+        const power = tool.tapPower;
+        
+        gameState.currentTaps = Math.min(30, gameState.currentTaps + power);
+        gameState.streak += 1;
+        
+        // Sound & Animation
+        const isWinningTap = gameState.currentTaps >= 30;
+        playSound(tool.soundPitch, isWinningTap);
+
+        triggerShakeAnimation();
+        showTapPopup(event, `+${power} ${tool.emoji}`);
+
+        if (isWinningTap) {
+            gameState.score += 1;
+            setTimeout(() => {
+                showCelebrationModal();
+            }, 400);
+        }
+
+        saveGameState();
+        updateUI();
+    }
+
+    // Shake animation trigger
+    function triggerShakeAnimation() {
+        watermelonWrapper.classList.remove('shaking');
+        void watermelonWrapper.offsetWidth; // force reflow
+        watermelonWrapper.classList.add('shaking');
+    }
+
+    // Floating score / damage popup at click/tap coordinates
+    function showTapPopup(event, text) {
+        const popup = document.createElement('div');
+        popup.className = 'tap-popup';
+        popup.textContent = text;
+
+        // Position relative to stage container
+        const stageRect = popupContainer.getBoundingClientRect();
+        let x = stageRect.width / 2 + (Math.random() * 80 - 40);
+        let y = stageRect.height / 2 + (Math.random() * 60 - 30);
+
+        if (event && event.clientX) {
+            const clientRect = popupContainer.getBoundingClientRect();
+            x = event.clientX - clientRect.left;
+            y = event.clientY - clientRect.top;
+        }
+
+        popup.style.left = `${x}px`;
+        popup.style.top = `${y}px`;
+
+        popupContainer.appendChild(popup);
+        setTimeout(() => {
+            popup.remove();
+        }, 600);
+    }
+
+    // Celebration modal display
+    function showCelebrationModal() {
+        modalScore.textContent = gameState.score;
+        modalTool.textContent = tools[gameState.activeTool].name;
+        celebrationModelToggle(true);
+    }
+
+    function celebrationModelToggle(show) {
+        if (show) {
+            celebrationModal.classList.remove('hidden');
+        } else {
+            celebrationModal.classList.add('hidden');
+        }
+    }
+
+    // Reset game
+    function resetGame() {
+        gameState.currentTaps = 0;
+        gameState.streak = 0;
+        saveGameState();
+        updateUI();
+        celebrationModelToggle(false);
+    }
+
+    // Instant Slice Cheat
+    function instantSlice() {
+        if (gameState.currentTaps >= 30) return;
+        gameState.currentTaps = 30;
+        gameState.score += 1;
+        gameState.streak += 5;
+        playSound(1.2, true);
+        saveGameState();
+        updateUI();
+        setTimeout(() => {
+            showCelebrationModal();
+        }, 400);
+    }
+
+    // Event Listeners
+    watermelonWrapper.addEventListener('click', (e) => {
+        handleTap(e);
+    });
+
+    tapActionBtn.addEventListener('click', (e) => {
+        // Simulate click at center of watermelon wrapper
+        const rect = watermelonWrapper.getBoundingClientRect();
+        const fakeEvent = {
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+        };
+        handleTap(fakeEvent);
+    });
+
+    toolBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const toolName = btn.dataset.tool;
+            if (tools[toolName]) {
+                gameState.activeTool = toolName;
+                saveGameState();
+                updateUI();
+            }
+        });
+    });
+
+    resetBtn.addEventListener('click', () => {
+        resetGame();
+    });
+
+    autoSliceBtn.addEventListener('click', () => {
+        instantSlice();
+    });
+
+    nextMelonBtn.addEventListener('click', () => {
+        gameState.currentTaps = 0;
+        saveGameState();
+        updateUI();
+        celebrationModelToggle(false);
+    });
+
+    // Storage helpers
+    function loadGameState() {
+        try {
+            const saved = localStorage.getItem(STATE_KEY);
+            if (saved) {
+                return JSON.parse(saved);
+            }
+        } catch (e) {
+            // fallback
+        }
+        return {
+            score: 0,
+            streak: 0,
+            currentTaps: 0,
+            activeTool: 'fist'
+        };
+    }
+
+    function saveGameState() {
+        try {
+            localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+        } catch (e) {
+            // fallback
+        }
+    }
+
+    // Initial render
+    updateUI();
+});
