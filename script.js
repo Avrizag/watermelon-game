@@ -199,13 +199,48 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if (isWinningTap) {
             gameState.score += 1;
+            triggerSliceAnimation();
             setTimeout(() => {
                 showCelebrationModal();
-            }, 400);
+            }, 500);
         }
 
         saveGameState();
         updateUI();
+    }
+
+    // Trigger dramatic slice animation and juice particle burst
+    function triggerSliceAnimation() {
+        const slashLine = document.getElementById('slash-line');
+        if (slashLine) {
+            slashLine.classList.remove('slashing');
+            void slashLine.offsetWidth; // force reflow
+            slashLine.classList.add('slashing');
+        }
+
+        // Create 16 juicy splash particles exploding outwards in all directions
+        for (let i = 0; i < 16; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'juice-particle';
+            
+            // Random angle and distance for explosion
+            const angle = (i / 16) * 360 + (Math.random() * 20 - 10);
+            const distance = 80 + Math.random() * 120;
+            const rad = (angle * Math.PI) / 180;
+            const endX = Math.cos(rad) * distance;
+            const endY = Math.sin(rad) * distance;
+
+            particle.style.left = '50%';
+            particle.style.top = '50%';
+            particle.style.setProperty('--end-x', `${endX}px`);
+            particle.style.setProperty('--end-y', `${endY}px`);
+
+            watermelonWrapper.appendChild(particle);
+
+            setTimeout(() => {
+                particle.remove();
+            }, 700);
+        }
     }
 
     // Shake animation trigger
@@ -272,11 +307,12 @@ document.addEventListener('DOMContentLoaded', () => {
         gameState.score += 1;
         gameState.streak += 5;
         playSound(1.2, true);
+        triggerSliceAnimation();
         saveGameState();
         updateUI();
         setTimeout(() => {
             showCelebrationModal();
-        }, 400);
+        }, 500);
     }
 
     // Event Listeners
