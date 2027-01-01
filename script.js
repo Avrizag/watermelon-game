@@ -1,256 +1,350 @@
-/* ==========================================
-   MelonMash! - Interactive Game Logic
-   Requirements:
-   1. Display watermelon graphic on main screen.
-   2. When user taps watermelon, it shakes slightly and shows progressive cracks.
-   3. After 30 taps, the watermelon cuts open into pieces.
-   4. Clean and cool frontend design.
-   ========================================== */
+/**
+ * MelonMash! - Interactive Watermelon Tapping & Cutting Game
+ * JavaScript Controller
+ */
 
 document.addEventListener('DOMContentLoaded', () => {
-    // Game State
-    const MAX_TAPS = 30;
-    let currentTaps = 0;
-    let slicesUnlocked = 0;
-    let currentStreak = 0;
-    let selectedTool = 'fist';
-    let isSliced = false;
+    // Game state
+    const STATE_KEY = 'melonmash_game_state_v1';
+    let gameState = loadGameState();
 
     // DOM Elements
+    const scoreCounter = document.getElementById('score-counter');
+    const streakCounter = document.getElementById('streak-counter');
+    const stageTitle = document.getElementById('stage-title');
+    const tapProgressText = document.getElementById('tap-progress-text');
+    const progressBarFill = document.getElementById('progress-bar-fill');
+    
     const watermelonWrapper = document.getElementById('watermelon-wrapper');
     const watermelonWhole = document.getElementById('watermelon-whole');
     const watermelonPieces = document.getElementById('watermelon-pieces');
     const crackLayer = document.getElementById('crack-layer');
+    const popupContainer = document.getElementById('popup-container');
     const tapActionBtn = document.getElementById('tap-action-btn');
     const btnText = document.getElementById('btn-text');
-    const progressBarFill = document.getElementById('progress-bar-fill');
-    const tapProgressText = document.getElementById('tap-progress-text');
-    const scoreCounter = document.getElementById('score-counter');
-    const streakCounter = document.getElementById('streak-counter');
-    const stageTitle = document.getElementById('stage-title');
-    const popupContainer = document.getElementById('popup-container');
+    
     const toolBtns = document.querySelectorAll('.tool-btn');
     const resetBtn = document.getElementById('reset-btn');
     const autoSliceBtn = document.getElementById('auto-slice-btn');
+    
     const celebrationModal = document.getElementById('celebration-modal');
     const nextMelonBtn = document.getElementById('next-melon-btn');
     const modalScore = document.getElementById('modal-score');
     const modalTool = document.getElementById('modal-tool');
 
-    // Crack paths configuration mapped across tap milestones (up to 30 taps)
-    // Each crack has path coordinates inside the 300x300 SVG viewbox
-    const crackPaths = [
-        // Early minor cracks (taps 1 - 9)
-        "M150,110 Q145,130 155,145",
-        "M150,90 Q130,100 120,110",
-        "M150,160 Q165,180 160,195",
-        "M120,110 Q105,125 95,120",
-        "M180,110 Q195,120 205,115",
-        "M150,90 Q165,80 175,70",
-        "M150,160 Q135,175 125,185",
-        "M110,140 Q95,150 85,160",
-        "M190,140 Q205,145 215,135",
-        // Medium expanding cracks (taps 10 - 19)
-        "M155,145 Q170,155 185,160",
-        "M120,110 Q100,95 85,85",
-        "M180,110 Q200,95 215,80",
-        "M150,45 Q140,70 145,90",
-        "M150,230 Q160,200 155,170",
-        "M95,120 Q75,125 60,120",
-        "M205,115 Q225,120 240,115",
-        "M125,185 Q105,195 90,210",
-        "M175,70 Q190,55 200,45",
-        "M85,160 Q70,180 55,190",
-        // Heavy fracturing cracks (taps 20 - 29)
-        "M215,135 Q235,140 250,150",
-        "M145,90 Q120,70 100,50",
-        "M155,170 Q180,190 200,210",
-        "M60,120 Q40,115 25,100",
-        "M240,115 Q260,120 275,135",
-        "M90,210 Q75,235 60,250",
-        "M200,45 Q215,30 230,20",
-        "M150,265 Q145,230 150,195",
-        "M150,45 Q155,80 150,110",
-        "M150,150 Q150,160 150,170"
-    ];
-
-    // Tool text mappings for floating effects & modals
-    const toolDetails = {
-        fist: { name: 'Power Fist', emoji: '👊', soundText: 'SMASH! 💥' },
-        cleaver: { name: 'Chef Cleaver', emoji: '🔪', soundText: 'CHOP! ⚔️' },
-        hammer: { name: 'Mega Mallet', emoji: '🔨', soundText: 'BANG! ⚡' }
+    // Tool configurations
+    const tools = {
+        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0 },
+        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4 },
+        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7 }
     };
 
-    // Initialize UI
-    function updateUI() {
-        const percent = (currentTaps / MAX_TAPS) * 100;
-        progressBarFill.style.width = `${Math.min(percent, 100)}%`;
-        tapProgressText.textContent = `${currentTaps} / ${MAX_TAPS} Taps`;
-        scoreCounter.textContent = slicesUnlocked;
-        streakCounter.textContent = currentStreak;
+    // Pre-calculated crack coordinates (progressive appearance over 30 taps)
+    // 30 steps total
+    const crackPaths = [
+        "M150,120 Q160,130 155,145", // Tap 1
+        "M155,145 Q140,155 135,140", // Tap 2
+        "M135,140 Q120,130 125,115", // Tap 3
+        "M155,145 Q170,160 185,150", // Tap 4
+        "M125,115 Q110,105 115,90",  // Tap 5
+        "M185,150 Q195,135 180,120", // Tap 6
+        "M150,120 Q130,100 125,85",  // Tap 7
+        "M135,140 Q110,155 95,145",  // Tap 8
+        "M185,150 Q205,165 215,150", // Tap 9
+        "M115,90 Q100,80 90,95",    // Tap 10 (Stage: Small Cracks)
+        "M150,120 Q165,100 180,90",  // Tap 11
+        "M135,140 Q150,175 145,190", // Tap 12
+        "M180,120 Q195,105 210,115", // Tap 13
+        "M125,115 Q100,125 85,115",  // Tap 14
+        "M155,145 Q160,180 170,200", // Tap 15
+        "M185,150 Q210,140 225,160", // Tap 16
+        "M115,90 Q90,70 100,50",    // Tap 17
+        "M180,90 Q170,75 185,60",   // Tap 18
+        "M145,190 Q130,215 110,210",// Tap 19
+        "M170,200 Q190,215 205,200",// Tap 20 (Stage: Heavily Cracked)
+        "M125,85 Q115,60 130,45",   // Tap 21
+        "M210,115 Q230,100 220,80", // Tap 22
+        "M95,145 Q75,135 70,160",   // Tap 23
+        "M215,150 Q240,165 230,185",// Tap 24
+        "M145,190 Q155,220 150,240",// Tap 25
+        "M110,210 Q90,225 100,240", // Tap 26
+        "M205,200 Q225,220 215,235",// Tap 27
+        "M85,115 Q60,110 50,130",   // Tap 28
+        "M225,160 Q250,155 255,175",// Tap 29
+        "M150,120 Q150,200 150,250" // Tap 30 (Final Split!)
+    ];
 
-        if (currentTaps === 0) {
-            stageTitle.textContent = "Whole Watermelon";
-        } else if (currentTaps < 10) {
-            stageTitle.textContent = "Fresh Melon (Starting Cracks)";
-        } else if (currentTaps < 20) {
-            stageTitle.textContent = "Fracturing Melon (Deep Cracks)";
-        } else if (currentTaps < 30) {
-            stageTitle.textContent = "⚠️ About to Burst Open!";
-        } else {
-            stageTitle.textContent = "🍉 Sliced Open!";
-        }
+    // Audio synthesizer using Web Audio API for satisfying tap & smash sound effects
+    let audioCtx = null;
+    function playSound(pitchMultiplier = 1.0, isSmash = false) {
+        try {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
 
-        if (isSliced) {
-            btnText.textContent = "MELON SLICED OPEN!";
-            tapActionBtn.style.opacity = "0.7";
-        } else {
-            btnText.textContent = `TAP WATERMELON! (${MAX_TAPS - currentTaps} left)`;
-            tapActionBtn.style.opacity = "1";
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            
+            osc.type = isSmash ? 'triangle' : 'sine';
+            
+            const now = audioCtx.currentTime;
+            if (isSmash) {
+                osc.frequency.setValueAtTime(180 * pitchMultiplier, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
+                gain.gain.setValueAtTime(0.4, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else {
+                // Thud / tap sound
+                osc.frequency.setValueAtTime(320 * pitchMultiplier, now);
+                osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                osc.start(now);
+                osc.stop(now + 0.12);
+            }
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+        } catch (e) {
+            // Audio context not allowed without interaction or not supported
         }
     }
 
-    // Handle Tap / Action event
-    function handleWatermelonTap(event) {
-        if (isSliced) return;
+    // Initialize UI from state
+    function updateUI() {
+        scoreCounter.textContent = gameState.score;
+        streakCounter.textContent = gameState.streak;
+        
+        const currentTaps = gameState.currentTaps;
+        const maxTaps = 30;
+        const progressPercent = Math.min(100, (currentTaps / maxTaps) * 100);
+        
+        tapProgressText.textContent = `${currentTaps} / ${maxTaps} Taps`;
+        progressBarFill.style.width = `${progressPercent}%`;
 
-        currentTaps++;
-        currentStreak++;
-
-        // Trigger Shake animation
-        triggerShake();
-
-        // Add progressive crack corresponding to tap count
-        addCrack(currentTaps - 1);
-
-        // Show floating damage text / emoji popup
-        showTapPopup(event);
-
-        // Check if we hit 30 taps requirement!
-        if (currentTaps >= MAX_TAPS) {
-            sliceWatermelon();
+        // Update Stage & Title
+        if (currentTaps === 0) {
+            stageTitle.textContent = "Whole Watermelon";
+            btnText.textContent = "TAP WATERMELON!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(0);
+        } else if (currentTaps < 10) {
+            stageTitle.textContent = "Fresh Watermelon";
+            btnText.textContent = "KEEP TAPPING!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else if (currentTaps < 20) {
+            stageTitle.textContent = "Cracking Melons";
+            btnText.textContent = "SMASH HARDER!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else if (currentTaps < 30) {
+            stageTitle.textContent = "Almost Split Open!";
+            btnText.textContent = "FINAL STRETCH!";
+            watermelonWhole.classList.remove('hidden');
+            watermelonPieces.classList.add('hidden');
+            renderCracks(currentTaps);
+        } else {
+            stageTitle.textContent = "Sliced Open! 🎉";
+            btnText.textContent = "WATERMELON SLICED!";
+            watermelonWhole.classList.add('hidden');
+            watermelonPieces.classList.remove('hidden');
         }
 
+        // Active tool styling
+        toolBtns.forEach(btn => {
+            if (btn.dataset.tool === gameState.activeTool) {
+                btn.classList.add('active');
+            } else {
+                btn.classList.remove('active');
+            }
+        });
+    }
+
+    // Render SVG crack paths based on current tap count
+    function renderCracks(taps) {
+        crackLayer.innerHTML = '';
+        for (let i = 0; i < Math.min(taps, crackPaths.length); i++) {
+            const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+            path.setAttribute('d', crackPaths[i]);
+            path.setAttribute('class', 'crack-path');
+            crackLayer.appendChild(path);
+        }
+    }
+
+    // Handle Tap Action
+    function handleTap(event) {
+        if (gameState.currentTaps >= 30) return; // Already sliced
+
+        const tool = tools[gameState.activeTool];
+        const power = tool.tapPower;
+        
+        gameState.currentTaps = Math.min(30, gameState.currentTaps + power);
+        gameState.streak += 1;
+        
+        // Sound & Animation
+        const isWinningTap = gameState.currentTaps >= 30;
+        playSound(tool.soundPitch, isWinningTap);
+
+        triggerShakeAnimation();
+        showTapPopup(event, `+${power} ${tool.emoji}`);
+
+        if (isWinningTap) {
+            gameState.score += 1;
+            setTimeout(() => {
+                showCelebrationModal();
+            }, 400);
+        }
+
+        saveGameState();
         updateUI();
     }
 
-    // Trigger visual shake effect
-    function triggerShake() {
-        watermelonWhole.classList.remove('shaking');
-        // Force reflow
-        void watermelonWhole.offsetWidth;
-        watermelonWhole.classList.add('shaking');
-
-        setTimeout(() => {
-            watermelonWhole.classList.remove('shaking');
-        }, 350);
+    // Shake animation trigger
+    function triggerShakeAnimation() {
+        watermelonWrapper.classList.remove('shaking');
+        void watermelonWrapper.offsetWidth; // force reflow
+        watermelonWrapper.classList.add('shaking');
     }
 
-    // Add progressive crack SVG path
-    function addCrack(index) {
-        if (index >= crackPaths.length) return;
-        const pathData = crackPaths[index];
-        const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-        pathEl.setAttribute('d', pathData);
-        pathEl.setAttribute('class', 'crack-path');
-        crackLayer.appendChild(pathEl);
-    }
-
-    // Floating text popup on tap coordinate
-    function showTapPopup(event) {
+    // Floating score / damage popup at click/tap coordinates
+    function showTapPopup(event, text) {
         const popup = document.createElement('div');
         popup.className = 'tap-popup';
-        
-        const tool = toolDetails[selectedTool];
-        const randomMsg = [tool.soundText, `+1 Tap 🍉`, `Juicy! ✨`, `${tool.emoji} Nice!`][Math.floor(Math.random() * 4)];
-        popup.textContent = randomMsg;
+        popup.textContent = text;
 
-        // Position popup near tap or center of stage
-        const rect = watermelonWrapper.getBoundingClientRect();
-        let x = rect.width / 2 + (Math.random() * 60 - 30);
-        let y = rect.height / 2 + (Math.random() * 60 - 30);
+        // Position relative to stage container
+        const stageRect = popupContainer.getBoundingClientRect();
+        let x = stageRect.width / 2 + (Math.random() * 80 - 40);
+        let y = stageRect.height / 2 + (Math.random() * 60 - 30);
 
         if (event && event.clientX) {
-            const stageRect = popupContainer.getBoundingClientRect();
-            x = event.clientX - stageRect.left;
-            y = event.clientY - stageRect.top;
+            const clientRect = popupContainer.getBoundingClientRect();
+            x = event.clientX - clientRect.left;
+            y = event.clientY - clientRect.top;
         }
 
         popup.style.left = `${x}px`;
         popup.style.top = `${y}px`;
-        popupContainer.appendChild(popup);
 
+        popupContainer.appendChild(popup);
         setTimeout(() => {
             popup.remove();
         }, 600);
     }
 
-    // Cut open watermelon into pieces (30th tap reached)
-    function sliceWatermelon() {
-        isSliced = true;
-        slicesUnlocked++;
+    // Celebration modal display
+    function showCelebrationModal() {
+        modalScore.textContent = gameState.score;
+        modalTool.textContent = tools[gameState.activeTool].name;
+        celebrationModelToggle(true);
+    }
 
-        // Hide whole watermelon, show cut pieces
-        watermelonWhole.classList.add('hidden');
-        watermelonPieces.classList.remove('hidden');
-
-        // Update modal details
-        modalScore.textContent = slicesUnlocked;
-        modalTool.textContent = toolDetails[selectedTool].name;
-
-        // Show celebration modal after a short delay for slice animation to play
-        setTimeout(() => {
+    function celebrationModelToggle(show) {
+        if (show) {
             celebrationModal.classList.remove('hidden');
+        } else {
+            celebrationModal.classList.add('hidden');
+        }
+    }
+
+    // Reset game
+    function resetGame() {
+        gameState.currentTaps = 0;
+        gameState.streak = 0;
+        saveGameState();
+        updateUI();
+        celebrationModelToggle(false);
+    }
+
+    // Instant Slice Cheat
+    function instantSlice() {
+        if (gameState.currentTaps >= 30) return;
+        gameState.currentTaps = 30;
+        gameState.score += 1;
+        gameState.streak += 5;
+        playSound(1.2, true);
+        saveGameState();
+        updateUI();
+        setTimeout(() => {
+            showCelebrationModal();
         }, 400);
     }
 
-    // Reset game to fresh whole watermelon
-    function resetGame() {
-        currentTaps = 0;
-        currentStreak = 0;
-        isSliced = false;
-        crackLayer.innerHTML = '';
-        watermelonPieces.classList.add('hidden');
-        watermelonWhole.classList.remove('hidden');
-        celebrationModal.classList.add('hidden');
-        updateUI();
-    }
-
-    // Instant cut cheat button
-    function instantSlice() {
-        if (isSliced) return;
-        currentTaps = MAX_TAPS;
-        // Fill all cracks
-        crackLayer.innerHTML = '';
-        crackPaths.forEach(path => {
-            const pathEl = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-            pathEl.setAttribute('d', path);
-            pathEl.setAttribute('class', 'crack-path');
-            crackLayer.appendChild(pathEl);
-        });
-        updateUI();
-        sliceWatermelon();
-    }
-
     // Event Listeners
-    watermelonWrapper.addEventListener('click', handleWatermelonTap);
-    tapActionBtn.addEventListener('click', (e) => {
-        e.stopPropagation();
-        handleWatermelonTap(e);
+    watermelonWrapper.addEventListener('click', (e) => {
+        handleTap(e);
     });
 
-    resetBtn.addEventListener('click', resetGame);
-    autoSliceBtn.addEventListener('click', instantSlice);
-    nextMelonBtn.addEventListener('click', resetGame);
+    tapActionBtn.addEventListener('click', (e) => {
+        // Simulate click at center of watermelon wrapper
+        const rect = watermelonWrapper.getBoundingClientRect();
+        const fakeEvent = {
+            clientX: rect.left + rect.width / 2,
+            clientY: rect.top + rect.height / 2
+        };
+        handleTap(fakeEvent);
+    });
 
-    // Tool selector logic
     toolBtns.forEach(btn => {
         btn.addEventListener('click', () => {
-            toolBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            selectedTool = btn.getAttribute('data-tool');
+            const toolName = btn.dataset.tool;
+            if (tools[toolName]) {
+                gameState.activeTool = toolName;
+                saveGameState();
+                updateUI();
+            }
         });
     });
+
+    resetBtn.addEventListener('click', () => {
+        resetGame();
+    });
+
+    autoSliceBtn.addEventListener('click', () => {
+        instantSlice();
+    });
+
+    nextMelonBtn.addEventListener('click', () => {
+        gameState.currentTaps = 0;
+        saveGameState();
+        updateUI();
+        celebrationModelToggle(false);
+    });
+
+    // Storage helpers
+    function loadGameState() {
+        try {
+            const saved = localStorage.getItem(STATE_KEY);
+            if (saved) {
+                return JSON.parse(saved);
+            }
+        } catch (e) {
+            // fallback
+        }
+        return {
+            score: 0,
+            streak: 0,
+            currentTaps: 0,
+            activeTool: 'fist'
+        };
+    }
+
+    function saveGameState() {
+        try {
+            localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+        } catch (e) {
+            // fallback
+        }
+    }
 
     // Initial render
     updateUI();
