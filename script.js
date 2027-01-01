@@ -34,9 +34,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Tool configurations
     const tools = {
-        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0 },
-        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4 },
-        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7 }
+        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0, isBomb: false },
+        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4, isBomb: false },
+        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7, isBomb: false },
+        bomb: { name: 'Juicy Bomb', emoji: '💣', tapPower: 15, soundPitch: 0.4, isBomb: true }
     };
 
     // Pre-calculated crack coordinates (progressive appearance over 30 taps)
@@ -76,7 +77,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Audio synthesizer using Web Audio API for satisfying tap & smash sound effects
     let audioCtx = null;
-    function playSound(pitchMultiplier = 1.0, isSmash = false) {
+    function playSound(pitchMultiplier = 1.0, isSmash = false, isBombExplosion = false) {
         try {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -85,12 +86,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 audioCtx.resume();
             }
 
+            const now = audioCtx.currentTime;
+
+            if (isBombExplosion) {
+                // Heavy explosion noise/boom using buffer or multi-oscillator
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(20, now + 0.5);
+                
+                gain.gain.setValueAtTime(0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+                
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+                return;
+            }
+
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
             
             osc.type = isSmash ? 'triangle' : 'sine';
             
-            const now = audioCtx.currentTime;
             if (isSmash) {
                 osc.frequency.setValueAtTime(180 * pitchMultiplier, now);
                 osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
@@ -192,9 +212,15 @@ document.addEventListener('DOMContentLoaded', () => {
         
         // Sound & Animation
         const isWinningTap = gameState.currentTaps >= 30;
-        playSound(tool.soundPitch, isWinningTap);
+        
+        if (tool.isBomb) {
+            playSound(tool.soundPitch, isWinningTap, true);
+            triggerBombAnimation();
+        } else {
+            playSound(tool.soundPitch, isWinningTap, false);
+            triggerShakeAnimation();
+        }
 
-        triggerShakeAnimation();
         showTapPopup(event, `+${power} ${tool.emoji}`);
 
         if (isWinningTap) {
@@ -207,6 +233,44 @@ document.addEventListener('DOMContentLoaded', () => {
 
         saveGameState();
         updateUI();
+    }
+
+    // Trigger bomb explosion animation and shockwave / fire sparks
+    function triggerBombAnimation() {
+        watermelonWrapper.classList.remove('blowing');
+        void watermelonWrapper.offsetWidth; // force reflow
+        watermelonWrapper.classList.add('blowing');
+
+        // Shockwave flash ring
+        const flash = document.createElement('div');
+        flash.className = 'explosion-flash';
+        watermelonWrapper.appendChild(flash);
+        setTimeout(() => {
+            flash.remove();
+        }, 500);
+
+        // Fire sparks burst
+        for (let i = 0; i < 12; i++) {
+            const spark = document.createElement('div');
+            spark.className = 'fire-spark';
+            spark.textContent = ['🔥', '💥', '✨', '⚡'][Math.floor(Math.random() * 4)];
+            
+            const angle = (i / 12) * 360 + (Math.random() * 30);
+            const dist = 70 + Math.random() * 90;
+            const rad = (angle * Math.PI) / 180;
+            const dx = Math.cos(rad) * dist;
+            const dy = Math.sin(rad) * dist;
+
+            spark.style.left = '50%';
+            spark.style.top = '50%';
+            spark.style.setProperty('--dx', `${dx}px`);
+            spark.style.setProperty('--dy', `${dy}px`);
+
+            watermelonWrapper.appendChild(spark);
+            setTimeout(() => {
+                spark.remove();
+            }, 600);
+        }
     }
 
     // Trigger dramatic slice animation and juice particle burst

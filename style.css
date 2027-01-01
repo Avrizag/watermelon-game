@@ -400,6 +400,65 @@ body {
     box-shadow: 0 12px 24px rgba(255, 59, 71, 0.45);
 }
 
+/* Bomb Blast / Explosion Animation Styles */
+@keyframes bombExplosion {
+    0% {
+        transform: scale(1) rotate(0deg);
+        filter: brightness(1) drop-shadow(0 15px 25px rgba(25, 61, 15, 0.25));
+    }
+    20% {
+        transform: scale(1.15) rotate(-3deg);
+        filter: brightness(1.8) drop-shadow(0 0 35px rgba(255, 165, 0, 0.9));
+    }
+    40% {
+        transform: scale(0.9) rotate(5deg);
+        filter: brightness(2.2) sepia(1) hue-rotate(-30deg) drop-shadow(0 0 50px rgba(255, 69, 0, 1));
+    }
+    70% {
+        transform: scale(1.3) rotate(-2deg);
+        filter: brightness(1.5) drop-shadow(0 0 30px rgba(255, 215, 0, 0.8));
+    }
+    100% {
+        transform: scale(1) rotate(0deg);
+        filter: brightness(1) drop-shadow(0 15px 25px rgba(25, 61, 15, 0.25));
+    }
+}
+
+.blowing {
+    animation: bombExplosion 0.6s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+/* Explosion shockwave ring & spark particles */
+.explosion-flash {
+    position: absolute;
+    width: 320px;
+    height: 320px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,0.9) 0%, rgba(255,165,0,0.6) 40%, rgba(255,69,0,0) 70%);
+    pointer-events: none;
+    z-index: 20;
+    transform: scale(0);
+    animation: shockwave 0.5s ease-out forwards;
+}
+
+@keyframes shockwave {
+    0% { transform: scale(0.2); opacity: 1; }
+    100% { transform: scale(1.5); opacity: 0; }
+}
+
+.fire-spark {
+    position: absolute;
+    font-size: 1.5rem;
+    pointer-events: none;
+    z-index: 25;
+    animation: fireFly 0.6s ease-out forwards;
+}
+
+@keyframes fireFly {
+    0% { transform: translate(0, 0) scale(0.8); opacity: 1; }
+    100% { transform: translate(var(--dx), var(--dy)) scale(1.4) rotate(180deg); opacity: 0; }
+}
+
 /* ==========================================
    Dramatic Slice Animation & Slash Effects
    ========================================== */
