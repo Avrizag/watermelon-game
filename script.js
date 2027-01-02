@@ -7,8 +7,24 @@ document.addEventListener('DOMContentLoaded', () => {
     // Game state
     const STATE_KEY = 'melonmash_game_state_v2';
     const SOUND_KEY = 'melonmash_sound_enabled';
+    const TIME_ATTACK_BEST_KEY = 'melonmash_time_attack_best';
     let gameState = loadGameState();
     let soundEnabled = loadSoundPreference();
+    let timeAttackBest = loadTimeAttackBest();
+
+    function loadTimeAttackBest() {
+        const saved = localStorage.getItem(TIME_ATTACK_BEST_KEY);
+        if (saved !== null) {
+            const parsed = parseInt(saved, 10);
+            return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
+        }
+        return 0;
+    }
+
+    function saveTimeAttackBest(val) {
+        timeAttackBest = val;
+        localStorage.setItem(TIME_ATTACK_BEST_KEY, val);
+    }
 
     function loadSoundPreference() {
         const saved = localStorage.getItem(SOUND_KEY);
@@ -57,6 +73,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Mode specific runtime variables
     let timerInterval = null;
     let timeLeft = 30;
+    let timeAttackRoundSliced = 0;
     let comboMultiplier = gameState.comboMultiplier || 1;
     let comboTimer = null;
     let isRotten = false;
@@ -66,10 +83,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // DOM Elements
     const scoreCounter = document.getElementById('score-counter');
+    const roundScoreCounter = document.getElementById('round-score-counter');
+    const timeAttackRoundStat = document.getElementById('time-attack-round-stat');
     const streakCounter = document.getElementById('streak-counter');
     const stageTitle = document.getElementById('stage-title');
     const tapProgressText = document.getElementById('tap-progress-text');
     const progressBarFill = document.getElementById('progress-bar-fill');
+
+    const newRecordBadge = document.getElementById('new-record-badge');
+    const modalStatsContainer = document.getElementById('modal-stats-container');
 
     const watermelonContainer = document.getElementById('watermelon-container');
     const watermelonWrapper = document.getElementById('watermelon-wrapper');
@@ -239,10 +261,13 @@ document.addEventListener('DOMContentLoaded', () => {
             timerDisplay.classList.remove('hidden');
             modeHintDisplay.classList.add('hidden');
             timerCountdown.textContent = timeLeft;
+            if (timeAttackRoundStat) timeAttackRoundStat.style.display = 'block';
+            if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
         } else {
             timerDisplay.classList.add('hidden');
             modeHintDisplay.classList.remove('hidden');
             modeHintText.textContent = modeHints[gameState.activeMode] || modeHints.classic;
+            if (timeAttackRoundStat) timeAttackRoundStat.style.display = 'none';
         }
 
         comboMultiplierText.textContent = `${comboMultiplier}x`;
@@ -354,8 +379,10 @@ document.addEventListener('DOMContentLoaded', () => {
             comboMultiplier += 1;
 
             if (gameState.activeMode === 'timer') {
+                timeAttackRoundSliced += 1;
                 timeLeft += 3;
                 timerCountdown.textContent = timeLeft;
+                if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
                 showTapPopup(event, '+3s Time Bonus! ⏱️');
             }
 
@@ -373,6 +400,8 @@ document.addEventListener('DOMContentLoaded', () => {
     function startTimerMode() {
         stopTimerMode();
         timeLeft = 30;
+        timeAttackRoundSliced = 0;
+        if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
         timerCountdown.textContent = timeLeft;
 
         timerInterval = setInterval(() => {
@@ -537,15 +566,66 @@ document.addEventListener('DOMContentLoaded', () => {
         if (isTimeUp) {
             modalBadge.textContent = '⏱️ TIME’S UP! ⏱️';
             modalTitle.textContent = 'Time Attack Complete!';
-            modalSubtitle.textContent = 'Round over! Click below to start a fresh 30-second round.';
+            modalSubtitle.textContent = `You sliced ${timeAttackRoundSliced} watermelon${timeAttackRoundSliced === 1 ? '' : 's'} in this 30s round!`;
+
+            // Check if New Record
+            const isNewRecord = timeAttackRoundSliced > 0 && timeAttackRoundSliced > timeAttackBest;
+            if (isNewRecord) {
+                saveTimeAttackBest(timeAttackRoundSliced);
+                if (newRecordBadge) newRecordBadge.classList.remove('hidden');
+            } else {
+                if (newRecordBadge) newRecordBadge.classList.add('hidden');
+            }
+
+            if (modalStatsContainer) {
+                modalStatsContainer.innerHTML = `
+                    <div class="modal-stat">
+                        <span>Round Sliced</span>
+                        <strong>${timeAttackRoundSliced}</strong>
+                    </div>
+                    <div class="modal-stat">
+                        <span>Best Result</span>
+                        <strong>${timeAttackBest}</strong>
+                    </div>
+                `;
+            }
         } else {
+            if (newRecordBadge) newRecordBadge.classList.add('hidden');
             modalBadge.textContent = '🎉 SPLASH! 🎉';
             modalTitle.textContent = 'Watermelon Sliced Open!';
-            modalSubtitle.textContent = 'Juicy perfection! You successfully cracked open the watermelon!';
+            if (gameState.activeMode === 'timer') {
+                modalSubtitle.textContent = `Active Time Attack Round: ${timeAttackRoundSliced} sliced so far!`;
+            } else {
+                modalSubtitle.textContent = 'Juicy perfection! You successfully cracked open the watermelon!';
+            }
+
+            if (modalStatsContainer) {
+                if (gameState.activeMode === 'timer') {
+                    modalStatsContainer.innerHTML = `
+                        <div class="modal-stat">
+                            <span>Round Sliced</span>
+                            <strong>${timeAttackRoundSliced}</strong>
+                        </div>
+                        <div class="modal-stat">
+                            <span>Best Result</span>
+                            <strong>${timeAttackBest}</strong>
+                        </div>
+                    `;
+                } else {
+                    modalStatsContainer.innerHTML = `
+                        <div class="modal-stat">
+                            <span>Total Slices</span>
+                            <strong id="modal-score">${gameState.score}</strong>
+                        </div>
+                        <div class="modal-stat">
+                            <span>Tool Used</span>
+                            <strong id="modal-tool">${tools[gameState.activeTool].name}</strong>
+                        </div>
+                    `;
+                }
+            }
         }
 
-        modalScore.textContent = gameState.score;
-        modalTool.textContent = tools[gameState.activeTool].name;
         celebrationModalToggle(true);
     }
 
@@ -575,6 +655,8 @@ document.addEventListener('DOMContentLoaded', () => {
         isRotten = false;
 
         if (gameState.activeMode === 'timer') {
+            timeAttackRoundSliced = 0;
+            if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
             startTimerMode();
         } else if (gameState.activeMode === 'chaos') {
             scheduleRottenCheck();
@@ -594,6 +676,8 @@ document.addEventListener('DOMContentLoaded', () => {
         gameState.streak += 5;
 
         if (gameState.activeMode === 'timer') {
+            timeAttackRoundSliced += 1;
+            if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
             timeLeft += 3;
             timerCountdown.textContent = timeLeft;
         }
@@ -643,6 +727,8 @@ document.addEventListener('DOMContentLoaded', () => {
             clearActiveTimers();
 
             if (modeName === 'timer') {
+                timeAttackRoundSliced = 0;
+                if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
                 startTimerMode();
             } else if (modeName === 'chaos') {
                 scheduleRottenCheck();
@@ -678,8 +764,26 @@ document.addEventListener('DOMContentLoaded', () => {
         isRotten = false;
 
         if (gameState.activeMode === 'timer' && timeLeft <= 0) {
+            timeAttackRoundSliced = 0;
+            if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
             comboMultiplier = 1;
             startTimerMode();
+        } else if (gameState.activeMode === 'timer') {
+            // Mid-round "Fresh Melon Ready!" click continuing active round without resetting round counter or timer
+            if (!timerInterval) {
+                timerInterval = setInterval(() => {
+                    timeLeft = Math.max(0, timeLeft - 1);
+                    timerCountdown.textContent = timeLeft;
+                    if (timeLeft <= 0) {
+                        stopTimerMode();
+                        comboMultiplier = 1;
+                        saveGameState();
+                        updateUI();
+                        showTapPopup(null, '⏱️ Time’s Up!');
+                        showCelebrationModal(true);
+                    }
+                }, 1000);
+            }
         } else if (gameState.activeMode === 'chaos') {
             scheduleRottenCheck();
         }

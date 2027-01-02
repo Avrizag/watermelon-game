@@ -30,6 +30,7 @@ MelonMash! offers multiple engaging game modes (Classic Arcade, Time Attack, Cha
 
 - **Game State (`melonmash_game_state_v2`)**: Stores score, streak, current taps, active tool, active mode, and combo multiplier as a JSON object in `localStorage`.
 - **Sound Preference (`melonmash_sound_enabled`)**: Stores a boolean (`true`/`false`) representing whether sound effects are enabled. Defaults to `true` (sound on) if not set. Restores button visual state (`🔊`/`🔇`) and mutes or enables Web Audio synthesis instantly on page load.
+- **Time Attack Best Result (`melonmash_time_attack_best`)**: Stores the highest number of watermelons successfully sliced within a single 30-second Time Attack round as an integer in `localStorage`.
 
 ## 5. Important Technical Conventions & Gotchas
 

@@ -30,6 +30,10 @@
                     <span class="stat-label">Slices</span>
                     <span id="score-counter" class="stat-value">0</span>
                 </div>
+                <div class="stat-item" id="time-attack-round-stat" style="display: none;">
+                    <span class="stat-label">Round Slices</span>
+                    <span id="round-score-counter" class="stat-value">0</span>
+                </div>
                 <div class="stat-item">
                     <span class="stat-label">Streak</span>
                     <span id="streak-counter" class="stat-value">0</span>
@@ -242,9 +246,10 @@
         <div id="celebration-modal" class="modal-backdrop hidden">
             <div class="modal-content">
                 <div id="modal-badge" class="celebration-badge">🎉 SPLASH! 🎉</div>
+                <div id="new-record-badge" class="new-record-badge hidden">🏆 NEW RECORD! 🏆</div>
                 <h2 id="modal-title">Watermelon Sliced Open!</h2>
                 <p id="modal-subtitle">Juicy perfection! You successfully cracked open the watermelon!</p>
-                <div class="modal-stats">
+                <div class="modal-stats" id="modal-stats-container">
                     <div class="modal-stat">
                         <span>Total Slices</span>
                         <strong id="modal-score">1</strong>
