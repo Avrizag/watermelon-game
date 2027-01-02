@@ -62,9 +62,12 @@
             </div>
 
             <!-- Timer / Mode Info Bar -->
-            <div id="mode-status-bar" class="mode-status-bar hidden">
-                <div class="timer-display">
+            <div id="mode-status-bar" class="mode-status-bar">
+                <div id="timer-display" class="timer-display hidden">
                     <span class="timer-icon">⏳</span> Time Left: <strong id="timer-countdown">30</strong>s
+                </div>
+                <div id="mode-hint-display" class="mode-hint-display">
+                    <span>🎯</span> <span id="mode-hint-text">Classic: Catch &amp; Smash!</span>
                 </div>
                 <div class="combo-display">
                     Multiplier: <strong id="combo-multiplier-text">1x</strong>
@@ -84,6 +87,7 @@
 
             <!-- Interactive Watermelon Stage -->
             <div class="melon-stage">
+                <div id="watermelon-container" class="watermelon-container">
                 <!-- Floating damage popups container -->
                 <div id="popup-container" class="popup-container"></div>
 
@@ -179,6 +183,7 @@
                         <div class="slice-shard shard-4">✨</div>
                     </div>
                 </div>
+                </div>
 
                 <!-- Action Button Overlay / Tap Prompt -->
                 <button id="tap-action-btn" class="tap-action-btn" aria-label="Tap watermelon">
@@ -233,9 +238,9 @@
         <!-- Celebration Modal / Banner -->
         <div id="celebration-modal" class="modal-backdrop hidden">
             <div class="modal-content">
-                <div class="celebration-badge">🎉 SPLASH! 🎉</div>
-                <h2>Watermelon Sliced Open!</h2>
-                <p>Juicy perfection! You successfully cracked open the watermelon!</p>
+                <div id="modal-badge" class="celebration-badge">🎉 SPLASH! 🎉</div>
+                <h2 id="modal-title">Watermelon Sliced Open!</h2>
+                <p id="modal-subtitle">Juicy perfection! You successfully cracked open the watermelon!</p>
                 <div class="modal-stats">
                     <div class="modal-stat">
                         <span>Total Slices</span>
