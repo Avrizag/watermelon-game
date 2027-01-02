@@ -352,12 +352,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (gameState.activeMode === 'chaos') {
             const nextCheckTime = 4000 + Math.random() * 5000;
             rottenTimeout = setTimeout(() => {
-                if (gameState.activeMode === 'chaos' && gameState.currentTaps < 30) {
+                if (gameState.activeMode !== 'chaos') return;
+                if (gameState.currentTaps < 30) {
                     isRotten = true;
                     updateUI();
                     
                     // Rotten active for 2.5 seconds
                     setTimeout(() => {
+                        if (gameState.activeMode !== 'chaos') return;
                         isRotten = false;
                         updateUI();
                         scheduleRottenCheck();
@@ -487,12 +489,22 @@ document.addEventListener('DOMContentLoaded', () => {
     // Reset game
     function resetGame() {
         stopTimerMode();
+        if (comboTimer) {
+            clearTimeout(comboTimer);
+            comboTimer = null;
+        }
+        if (rottenTimeout) {
+            clearTimeout(rottenTimeout);
+            rottenTimeout = null;
+        }
         gameState.currentTaps = 0;
         gameState.streak = 0;
         comboMultiplier = 1;
         isRotten = false;
         if (gameState.activeMode === 'timer') {
             startTimerMode();
+        } else if (gameState.activeMode === 'chaos') {
+            scheduleRottenCheck();
         }
         saveGameState();
         updateUI();
@@ -547,6 +559,14 @@ document.addEventListener('DOMContentLoaded', () => {
             comboMultiplier = 1;
             isRotten = false;
             stopTimerMode();
+            if (comboTimer) {
+                clearTimeout(comboTimer);
+                comboTimer = null;
+            }
+            if (rottenTimeout) {
+                clearTimeout(rottenTimeout);
+                rottenTimeout = null;
+            }
 
             if (modeName === 'timer') {
                 startTimerMode();
@@ -567,6 +587,14 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     nextMelonBtn.addEventListener('click', () => {
+        if (comboTimer) {
+            clearTimeout(comboTimer);
+            comboTimer = null;
+        }
+        if (rottenTimeout) {
+            clearTimeout(rottenTimeout);
+            rottenTimeout = null;
+        }
         gameState.currentTaps = 0;
         isRotten = false;
         if (gameState.activeMode === 'timer') {
