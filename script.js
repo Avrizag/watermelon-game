@@ -5,8 +5,50 @@
 
 document.addEventListener('DOMContentLoaded', () => {
     // Game state
-    const STATE_KEY = 'melonmash_game_state_v1';
+    const STATE_KEY = 'melonmash_game_state_v2';
     let gameState = loadGameState();
+
+    function loadGameState() {
+        const defaultState = {
+            score: 0,
+            streak: 0,
+            currentTaps: 0,
+            activeTool: 'fist',
+            activeMode: 'classic',
+            comboMultiplier: 1
+        };
+
+        const saved = localStorage.getItem(STATE_KEY);
+        if (saved) {
+            try {
+                const parsed = JSON.parse(saved);
+                const multiplier = Number(parsed.comboMultiplier);
+                return {
+                    ...defaultState,
+                    ...parsed,
+                    comboMultiplier: Number.isFinite(multiplier) && multiplier >= 1 ? multiplier : 1
+                };
+            } catch (e) {
+                console.error("Failed to parse saved state", e);
+            }
+        }
+        return defaultState;
+    }
+
+    function saveGameState() {
+        gameState.comboMultiplier = comboMultiplier;
+        localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
+    }
+
+    // Mode specific runtime variables
+    let timerInterval = null;
+    let timeLeft = 30;
+    let comboMultiplier = gameState.comboMultiplier || 1;
+    let comboTimer = null;
+    let isRotten = false;
+    let rottenTimeout = null;
+    let shakeTimeout = null;
+    let bombTimeout = null;
 
     // DOM Elements
     const scoreCounter = document.getElementById('score-counter');
@@ -14,7 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const stageTitle = document.getElementById('stage-title');
     const tapProgressText = document.getElementById('tap-progress-text');
     const progressBarFill = document.getElementById('progress-bar-fill');
-    
+
+    const watermelonContainer = document.getElementById('watermelon-container');
     const watermelonWrapper = document.getElementById('watermelon-wrapper');
     const watermelonWhole = document.getElementById('watermelon-whole');
     const watermelonPieces = document.getElementById('watermelon-pieces');
@@ -22,25 +65,52 @@ document.addEventListener('DOMContentLoaded', () => {
     const popupContainer = document.getElementById('popup-container');
     const tapActionBtn = document.getElementById('tap-action-btn');
     const btnText = document.getElementById('btn-text');
-    
+
     const toolBtns = document.querySelectorAll('.tool-btn');
+    const modeBtns = document.querySelectorAll('.mode-btn');
+    const activeModeBadge = document.getElementById('active-mode-badge');
+    const modeStatusBar = document.getElementById('mode-status-bar');
+    const timerDisplay = document.getElementById('timer-display');
+    const timerCountdown = document.getElementById('timer-countdown');
+    const modeHintDisplay = document.getElementById('mode-hint-display');
+    const modeHintText = document.getElementById('mode-hint-text');
+    const comboMultiplierText = document.getElementById('combo-multiplier-text');
+    const rottenBadge = document.getElementById('rotten-badge');
+
     const resetBtn = document.getElementById('reset-btn');
     const autoSliceBtn = document.getElementById('auto-slice-btn');
-    
+
     const celebrationModal = document.getElementById('celebration-modal');
     const nextMelonBtn = document.getElementById('next-melon-btn');
+    const modalBadge = document.getElementById('modal-badge');
+    const modalTitle = document.getElementById('modal-title');
+    const modalSubtitle = document.getElementById('modal-subtitle');
     const modalScore = document.getElementById('modal-score');
     const modalTool = document.getElementById('modal-tool');
 
     // Tool configurations
     const tools = {
-        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0 },
-        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4 },
-        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7 }
+        fist: { name: 'Power Fist', emoji: '👊', tapPower: 1, soundPitch: 1.0, isBomb: false },
+        cleaver: { name: 'Chef Cleaver', emoji: '🔪', tapPower: 1, soundPitch: 1.4, isBomb: false },
+        hammer: { name: 'Mega Mallet', emoji: '🔨', tapPower: 2, soundPitch: 0.7, isBomb: false },
+        bomb: { name: 'Juicy Bomb', emoji: '💣', tapPower: 15, soundPitch: 0.4, isBomb: true }
+    };
+
+    // Mode display names and hints
+    const modeNames = {
+        classic: 'Classic Arcade',
+        timer: 'Time Attack (30s)',
+        chaos: 'Chaos Mode',
+        combo: 'Combo Breaker'
+    };
+
+    const modeHints = {
+        classic: 'Classic: Catch & Smash!',
+        chaos: 'Chaos: Watch for Rotten!',
+        combo: 'Combo: Speed Bonus Active!'
     };
 
     // Pre-calculated crack coordinates (progressive appearance over 30 taps)
-    // 30 steps total
     const crackPaths = [
         "M150,120 Q160,130 155,145", // Tap 1
         "M155,145 Q140,155 135,140", // Tap 2
@@ -51,7 +121,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "M150,120 Q130,100 125,85",  // Tap 7
         "M135,140 Q110,155 95,145",  // Tap 8
         "M185,150 Q205,165 215,150", // Tap 9
-        "M115,90 Q100,80 90,95",    // Tap 10 (Stage: Small Cracks)
+        "M115,90 Q100,80 90,95",    // Tap 10
         "M150,120 Q165,100 180,90",  // Tap 11
         "M135,140 Q150,175 145,190", // Tap 12
         "M180,120 Q195,105 210,115", // Tap 13
@@ -61,7 +131,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "M115,90 Q90,70 100,50",    // Tap 17
         "M180,90 Q170,75 185,60",   // Tap 18
         "M145,190 Q130,215 110,210",// Tap 19
-        "M170,200 Q190,215 205,200",// Tap 20 (Stage: Heavily Cracked)
+        "M170,200 Q190,215 205,200",// Tap 20
         "M125,85 Q115,60 130,45",   // Tap 21
         "M210,115 Q230,100 220,80", // Tap 22
         "M95,145 Q75,135 70,160",   // Tap 23
@@ -71,12 +141,12 @@ document.addEventListener('DOMContentLoaded', () => {
         "M205,200 Q225,220 215,235",// Tap 27
         "M85,115 Q60,110 50,130",   // Tap 28
         "M225,160 Q250,155 255,175",// Tap 29
-        "M150,120 Q150,200 150,250" // Tap 30 (Final Split!)
+        "M150,120 Q150,200 150,250" // Tap 30
     ];
 
-    // Audio synthesizer using Web Audio API for satisfying tap & smash sound effects
+    // Audio synthesizer using Web Audio API
     let audioCtx = null;
-    function playSound(pitchMultiplier = 1.0, isSmash = false) {
+    function playSound(pitchMultiplier = 1.0, isSmash = false, isBombExplosion = false) {
         try {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -85,12 +155,30 @@ document.addEventListener('DOMContentLoaded', () => {
                 audioCtx.resume();
             }
 
+            const now = audioCtx.currentTime;
+
+            if (isBombExplosion) {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.exponentialRampToValueAtTime(20, now + 0.5);
+
+                gain.gain.setValueAtTime(0.7, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.5);
+
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(now);
+                osc.stop(now + 0.5);
+                return;
+            }
+
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
-            
+
             osc.type = isSmash ? 'triangle' : 'sine';
-            
-            const now = audioCtx.currentTime;
+
             if (isSmash) {
                 osc.frequency.setValueAtTime(180 * pitchMultiplier, now);
                 osc.frequency.exponentialRampToValueAtTime(40, now + 0.3);
@@ -99,7 +187,6 @@ document.addEventListener('DOMContentLoaded', () => {
                 osc.start(now);
                 osc.stop(now + 0.3);
             } else {
-                // Thud / tap sound
                 osc.frequency.setValueAtTime(320 * pitchMultiplier, now);
                 osc.frequency.exponentialRampToValueAtTime(80, now + 0.12);
                 gain.gain.setValueAtTime(0.3, now);
@@ -115,22 +202,38 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Initialize UI from state
+    // Initialize / Refresh UI from state
     function updateUI() {
         scoreCounter.textContent = gameState.score;
         streakCounter.textContent = gameState.streak;
-        
+
         const currentTaps = gameState.currentTaps;
         const maxTaps = 30;
         const progressPercent = Math.min(100, (currentTaps / maxTaps) * 100);
-        
+
         tapProgressText.textContent = `${currentTaps} / ${maxTaps} Taps`;
         progressBarFill.style.width = `${progressPercent}%`;
 
+        // Mode badge & status bar (keep multiplier visible across all modes)
+        activeModeBadge.textContent = modeNames[gameState.activeMode] || 'Classic Arcade';
+        modeStatusBar.classList.remove('hidden');
+
+        if (gameState.activeMode === 'timer') {
+            timerDisplay.classList.remove('hidden');
+            modeHintDisplay.classList.add('hidden');
+            timerCountdown.textContent = timeLeft;
+        } else {
+            timerDisplay.classList.add('hidden');
+            modeHintDisplay.classList.remove('hidden');
+            modeHintText.textContent = modeHints[gameState.activeMode] || modeHints.classic;
+        }
+
+        comboMultiplierText.textContent = `${comboMultiplier}x`;
+
         // Update Stage & Title
         if (currentTaps === 0) {
-            stageTitle.textContent = "Whole Watermelon";
-            btnText.textContent = "TAP WATERMELON!";
+            stageTitle.textContent = isRotten ? "🤢 ROTTEN MELON!" : "Whole Watermelon";
+            btnText.textContent = isRotten ? "AVOID ROTTEN!" : "TAP WATERMELON!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
             renderCracks(0);
@@ -161,12 +264,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Active tool styling
         toolBtns.forEach(btn => {
-            if (btn.dataset.tool === gameState.activeTool) {
-                btn.classList.add('active');
-            } else {
-                btn.classList.remove('active');
-            }
+            btn.classList.toggle('active', btn.dataset.tool === gameState.activeTool);
         });
+
+        // Mode buttons active styling
+        modeBtns.forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.mode === gameState.activeMode);
+        });
+
+        // Rotten badge display
+        rottenBadge.classList.toggle('hidden', !isRotten);
     }
 
     // Render SVG crack paths based on current tap count
@@ -182,37 +289,197 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Handle Tap Action
     function handleTap(event) {
-        if (gameState.currentTaps >= 30) return; // Already sliced
+        if (gameState.currentTaps >= 30 || !celebrationModal.classList.contains('hidden')) return;
+
+        // Check Rotten Melon obstacle in Chaos mode
+        if (isRotten) {
+            playSound(0.5, false, true);
+            gameState.streak = 0;
+            comboMultiplier = 1;
+            gameState.score = Math.max(0, gameState.score - 3);
+            showTapPopup(event, '🤢 ROTTEN! -3 pts');
+            triggerShakeAnimation();
+            saveGameState();
+            updateUI();
+            return;
+        }
 
         const tool = tools[gameState.activeTool];
         const power = tool.tapPower;
-        
+
         gameState.currentTaps = Math.min(30, gameState.currentTaps + power);
         gameState.streak += 1;
-        
-        // Sound & Animation
-        const isWinningTap = gameState.currentTaps >= 30;
-        playSound(tool.soundPitch, isWinningTap);
 
-        triggerShakeAnimation();
-        showTapPopup(event, `+${power} ${tool.emoji}`);
+        const isWinningTap = gameState.currentTaps >= 30;
+
+        if (tool.isBomb) {
+            playSound(tool.soundPitch, isWinningTap, true);
+            triggerBombAnimation();
+        } else {
+            playSound(tool.soundPitch, isWinningTap, false);
+            triggerShakeAnimation();
+        }
+
+        const pointsGained = power * comboMultiplier;
+        showTapPopup(event, `+${pointsGained} ${tool.emoji} ${comboMultiplier > 1 ? `(${comboMultiplier}x)` : ''}`);
 
         if (isWinningTap) {
-            gameState.score += 1;
+            gameState.score += (1 * comboMultiplier);
+            comboMultiplier += 1;
+
+            if (gameState.activeMode === 'timer') {
+                timeLeft += 3;
+                timerCountdown.textContent = timeLeft;
+                showTapPopup(event, '+3s Time Bonus! ⏱️');
+            }
+
+            triggerSliceAnimation();
             setTimeout(() => {
-                showCelebrationModal();
-            }, 400);
+                showCelebrationModal(false);
+            }, 500);
         }
 
         saveGameState();
         updateUI();
     }
 
-    // Shake animation trigger
+    // Timer Mode Controller Functions
+    function startTimerMode() {
+        stopTimerMode();
+        timeLeft = 30;
+        timerCountdown.textContent = timeLeft;
+
+        timerInterval = setInterval(() => {
+            timeLeft = Math.max(0, timeLeft - 1);
+            timerCountdown.textContent = timeLeft;
+            if (timeLeft <= 0) {
+                stopTimerMode();
+                comboMultiplier = 1;
+                saveGameState();
+                updateUI();
+                showTapPopup(null, '⏱️ Time’s Up!');
+                showCelebrationModal(true);
+            }
+        }, 1000);
+    }
+
+    function stopTimerMode() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+    }
+
+    // Chaos Mode Rotten Melon spawner
+    function scheduleRottenCheck() {
+        if (rottenTimeout) {
+            clearTimeout(rottenTimeout);
+            rottenTimeout = null;
+        }
+
+        if (gameState.activeMode === 'chaos') {
+            const nextCheckTime = 4000 + Math.random() * 5000;
+            rottenTimeout = setTimeout(() => {
+                if (gameState.activeMode !== 'chaos') return;
+                if (gameState.currentTaps < 30 && celebrationModal.classList.contains('hidden')) {
+                    isRotten = true;
+                    updateUI();
+
+                    // Rotten active for 2.5 seconds
+                    rottenTimeout = setTimeout(() => {
+                        if (gameState.activeMode !== 'chaos') return;
+                        isRotten = false;
+                        updateUI();
+                        scheduleRottenCheck();
+                    }, 2500);
+                } else {
+                    scheduleRottenCheck();
+                }
+            }, nextCheckTime);
+        }
+    }
+
+    // Trigger bomb explosion animation and shockwave / fire sparks on inner melon element
+    function triggerBombAnimation() {
+        watermelonWhole.classList.remove('blowing');
+        void watermelonWhole.offsetWidth;
+        watermelonWhole.classList.add('blowing');
+        if (bombTimeout) clearTimeout(bombTimeout);
+        bombTimeout = setTimeout(() => {
+            watermelonWhole.classList.remove('blowing');
+        }, 600);
+
+        const flash = document.createElement('div');
+        flash.className = 'explosion-flash';
+        watermelonWrapper.appendChild(flash);
+        setTimeout(() => {
+            flash.remove();
+        }, 500);
+
+        for (let i = 0; i < 12; i++) {
+            const spark = document.createElement('div');
+            spark.className = 'fire-spark';
+            spark.textContent = ['🔥', '💥', '✨', '⚡'][Math.floor(Math.random() * 4)];
+
+            const angle = (i / 12) * 360 + (Math.random() * 30);
+            const dist = 45 + Math.random() * 55;
+            const rad = (angle * Math.PI) / 180;
+            const dx = Math.cos(rad) * dist;
+            const dy = Math.sin(rad) * dist;
+
+            spark.style.left = '50%';
+            spark.style.top = '50%';
+            spark.style.setProperty('--dx', `${dx}px`);
+            spark.style.setProperty('--dy', `${dy}px`);
+
+            watermelonWrapper.appendChild(spark);
+            setTimeout(() => {
+                spark.remove();
+            }, 600);
+        }
+    }
+
+    // Trigger dramatic slice animation and juice particle burst
+    function triggerSliceAnimation() {
+        const slashLine = document.getElementById('slash-line');
+        if (slashLine) {
+            slashLine.classList.remove('slashing');
+            void slashLine.offsetWidth;
+            slashLine.classList.add('slashing');
+        }
+
+        for (let i = 0; i < 16; i++) {
+            const particle = document.createElement('div');
+            particle.className = 'juice-particle';
+
+            const angle = (i / 16) * 360 + (Math.random() * 20 - 10);
+            const distance = 45 + Math.random() * 70;
+            const rad = (angle * Math.PI) / 180;
+            const endX = Math.cos(rad) * distance;
+            const endY = Math.sin(rad) * distance;
+
+            particle.style.left = '50%';
+            particle.style.top = '50%';
+            particle.style.setProperty('--end-x', `${endX}px`);
+            particle.style.setProperty('--end-y', `${endY}px`);
+
+            watermelonWrapper.appendChild(particle);
+
+            setTimeout(() => {
+                particle.remove();
+            }, 700);
+        }
+    }
+
+    // Shake animation trigger on inner #watermelon-whole so wrapper movement is never disrupted
     function triggerShakeAnimation() {
-        watermelonWrapper.classList.remove('shaking');
-        void watermelonWrapper.offsetWidth; // force reflow
-        watermelonWrapper.classList.add('shaking');
+        watermelonWhole.classList.remove('shaking');
+        void watermelonWhole.offsetWidth;
+        watermelonWhole.classList.add('shaking');
+        if (shakeTimeout) clearTimeout(shakeTimeout);
+        shakeTimeout = setTimeout(() => {
+            watermelonWhole.classList.remove('shaking');
+        }, 360);
     }
 
     // Floating score / damage popup at click/tap coordinates
@@ -221,15 +488,13 @@ document.addEventListener('DOMContentLoaded', () => {
         popup.className = 'tap-popup';
         popup.textContent = text;
 
-        // Position relative to stage container
         const stageRect = popupContainer.getBoundingClientRect();
         let x = stageRect.width / 2 + (Math.random() * 80 - 40);
         let y = stageRect.height / 2 + (Math.random() * 60 - 30);
 
         if (event && event.clientX) {
-            const clientRect = popupContainer.getBoundingClientRect();
-            x = event.clientX - clientRect.left;
-            y = event.clientY - clientRect.top;
+            x = event.clientX - stageRect.left;
+            y = event.clientY - stageRect.top;
         }
 
         popup.style.left = `${x}px`;
@@ -242,41 +507,78 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     // Celebration modal display
-    function showCelebrationModal() {
+    function showCelebrationModal(isTimeUp = false) {
+        if (isTimeUp) {
+            modalBadge.textContent = '⏱️ TIME’S UP! ⏱️';
+            modalTitle.textContent = 'Time Attack Complete!';
+            modalSubtitle.textContent = 'Round over! Click below to start a fresh 30-second round.';
+        } else {
+            modalBadge.textContent = '🎉 SPLASH! 🎉';
+            modalTitle.textContent = 'Watermelon Sliced Open!';
+            modalSubtitle.textContent = 'Juicy perfection! You successfully cracked open the watermelon!';
+        }
+
         modalScore.textContent = gameState.score;
         modalTool.textContent = tools[gameState.activeTool].name;
-        celebrationModelToggle(true);
+        celebrationModalToggle(true);
     }
 
-    function celebrationModelToggle(show) {
-        if (show) {
-            celebrationModal.classList.remove('hidden');
-        } else {
-            celebrationModal.classList.add('hidden');
+    function celebrationModalToggle(show) {
+        celebrationModal.classList.toggle('hidden', !show);
+    }
+
+    // Clear active combo/rotten timeouts
+    function clearActiveTimers() {
+        if (comboTimer) {
+            clearTimeout(comboTimer);
+            comboTimer = null;
+        }
+        if (rottenTimeout) {
+            clearTimeout(rottenTimeout);
+            rottenTimeout = null;
         }
     }
 
     // Reset game
     function resetGame() {
+        stopTimerMode();
+        clearActiveTimers();
         gameState.currentTaps = 0;
         gameState.streak = 0;
+        comboMultiplier = 1;
+        isRotten = false;
+
+        if (gameState.activeMode === 'timer') {
+            startTimerMode();
+        } else if (gameState.activeMode === 'chaos') {
+            scheduleRottenCheck();
+        }
+
         saveGameState();
         updateUI();
-        celebrationModelToggle(false);
+        celebrationModalToggle(false);
     }
 
-    // Instant Slice Cheat
+    // Instant Slice Action
     function instantSlice() {
-        if (gameState.currentTaps >= 30) return;
+        if (gameState.currentTaps >= 30 || !celebrationModal.classList.contains('hidden')) return;
         gameState.currentTaps = 30;
-        gameState.score += 1;
+        gameState.score += (1 * comboMultiplier);
+        comboMultiplier += 1;
         gameState.streak += 5;
+
+        if (gameState.activeMode === 'timer') {
+            timeLeft += 3;
+            timerCountdown.textContent = timeLeft;
+        }
+
         playSound(1.2, true);
+        triggerSliceAnimation();
         saveGameState();
         updateUI();
         setTimeout(() => {
-            showCelebrationModal();
-        }, 400);
+            showCelebrationModal(false);
+        }, 500);
     }
 
     // Event Listeners
@@ -284,8 +586,7 @@ document.addEventListener('DOMContentLoaded', () => {
         handleTap(e);
     });
 
-    tapActionBtn.addEventListener('click', (e) => {
-        // Simulate click at center of watermelon wrapper
+    tapActionBtn.addEventListener('click', () => {
         const rect = watermelonWrapper.getBoundingClientRect();
         const fakeEvent = {
             clientX: rect.left + rect.width / 2,
@@ -305,6 +606,28 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     });
 
+    modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+            const modeName = btn.dataset.mode;
+            gameState.activeMode = modeName;
+            gameState.currentTaps = 0;
+            comboMultiplier = 1;
+            isRotten = false;
+            stopTimerMode();
+            clearActiveTimers();
+
+            if (modeName === 'timer') {
+                startTimerMode();
+            } else if (modeName === 'chaos') {
+                scheduleRottenCheck();
+            }
+
+            celebrationModalToggle(false);
+            saveGameState();
+            updateUI();
+        });
+    });
+
     resetBtn.addEventListener('click', () => {
         resetGame();
     });
@@ -314,37 +637,90 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     nextMelonBtn.addEventListener('click', () => {
+        clearActiveTimers();
+
         gameState.currentTaps = 0;
+        isRotten = false;
+
+        if (gameState.activeMode === 'timer' && timeLeft <= 0) {
+            comboMultiplier = 1;
+            startTimerMode();
+        } else if (gameState.activeMode === 'chaos') {
+            scheduleRottenCheck();
+        }
+
         saveGameState();
         updateUI();
-        celebrationModelToggle(false);
+        celebrationModalToggle(false);
     });
 
-    // Storage helpers
-    function loadGameState() {
-        try {
-            const saved = localStorage.getItem(STATE_KEY);
-            if (saved) {
-                return JSON.parse(saved);
-            }
-        } catch (e) {
-            // fallback
-        }
-        return {
-            score: 0,
-            streak: 0,
-            currentTaps: 0,
-            activeTool: 'fist'
-        };
+    // Initial mode startup
+    if (gameState.activeMode === 'timer') {
+        startTimerMode();
+    } else if (gameState.activeMode === 'chaos') {
+        scheduleRottenCheck();
     }
 
-    function saveGameState() {
-        try {
-            localStorage.setItem(STATE_KEY, JSON.stringify(gameState));
-        } catch (e) {
-            // fallback
+    // Smooth JavaScript Movement & 4-Edge Bouncing across all modes
+    let melonX = 0;
+    let melonY = 0;
+    let velX = 210;
+    let velY = 165;
+    let positionInitialized = false;
+    let lastFrameTime = null;
+
+    function animateMelon(timestamp) {
+        const dt = lastFrameTime ? Math.min(0.05, (timestamp - lastFrameTime) / 1000) : 0.016;
+        lastFrameTime = timestamp;
+
+        const maxX = Math.max(0, watermelonContainer.clientWidth - watermelonWrapper.offsetWidth);
+        const maxY = Math.max(0, watermelonContainer.clientHeight - watermelonWrapper.offsetHeight);
+
+        if (!positionInitialized && (maxX > 0 || maxY > 0)) {
+            melonX = maxX / 2;
+            melonY = maxY / 2;
+            positionInitialized = true;
         }
+
+        const isActivePlay = gameState.currentTaps < 30 && celebrationModal.classList.contains('hidden');
+
+        if (isActivePlay) {
+            let speedMultiplier = 1.0;
+            if (gameState.activeMode === 'combo') {
+                speedMultiplier = 1.15;
+            } else if (gameState.activeMode === 'timer') {
+                speedMultiplier = 1.45;
+            } else if (gameState.activeMode === 'chaos') {
+                speedMultiplier = 1.65;
+            }
+
+            melonX += velX * speedMultiplier * dt;
+            melonY += velY * speedMultiplier * dt;
+
+            if (melonX >= maxX) {
+                melonX = maxX;
+                velX = -Math.abs(velX);
+            } else if (melonX <= 0) {
+                melonX = 0;
+                velX = Math.abs(velX);
+            }
+
+            if (melonY >= maxY) {
+                melonY = maxY;
+                velY = -Math.abs(velY);
+            } else if (melonY <= 0) {
+                melonY = 0;
+                velY = Math.abs(velY);
+            }
+        } else {
+            melonX = Math.min(Math.max(0, melonX), maxX);
+            melonY = Math.min(Math.max(0, melonY), maxY);
+        }
+
+        watermelonWrapper.style.transform = `translate3d(${melonX}px, ${melonY}px, 0)`;
+        requestAnimationFrame(animateMelon);
     }
+    requestAnimationFrame(animateMelon);
 
     // Initial render
     updateUI();
