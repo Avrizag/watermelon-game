@@ -149,6 +149,30 @@ body {
     color: var(--secondary);
 }
 
+.sound-btn {
+    background: #f1f8f0;
+    border: 1px solid #d4ebd0;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-size: 1.1rem;
+}
+
+.sound-btn:hover {
+    background: #e2f0df;
+    border-color: var(--secondary);
+    transform: scale(1.05);
+}
+
+.sound-btn:active {
+    transform: scale(0.95);
+}
+
 /* Game Arena */
 .game-arena {
     display: flex;

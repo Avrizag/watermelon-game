@@ -6,7 +6,21 @@
 document.addEventListener('DOMContentLoaded', () => {
     // Game state
     const STATE_KEY = 'melonmash_game_state_v2';
+    const SOUND_KEY = 'melonmash_sound_enabled';
     let gameState = loadGameState();
+    let soundEnabled = loadSoundPreference();
+
+    function loadSoundPreference() {
+        const saved = localStorage.getItem(SOUND_KEY);
+        if (saved !== null) {
+            return saved === 'true';
+        }
+        return true; // Default to sound on
+    }
+
+    function saveSoundPreference() {
+        localStorage.setItem(SOUND_KEY, soundEnabled);
+    }
 
     function loadGameState() {
         const defaultState = {
@@ -79,6 +93,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const resetBtn = document.getElementById('reset-btn');
     const autoSliceBtn = document.getElementById('auto-slice-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    const soundIcon = document.getElementById('sound-icon');
 
     const celebrationModal = document.getElementById('celebration-modal');
     const nextMelonBtn = document.getElementById('next-melon-btn');
@@ -147,6 +163,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // Audio synthesizer using Web Audio API
     let audioCtx = null;
     function playSound(pitchMultiplier = 1.0, isSmash = false, isBombExplosion = false) {
+        if (!soundEnabled) return;
         try {
             if (!audioCtx) {
                 audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -274,6 +291,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Rotten badge display
         rottenBadge.classList.toggle('hidden', !isRotten);
+
+        // Sound button state
+        if (soundIcon) {
+            soundIcon.textContent = soundEnabled ? '🔊' : '🔇';
+        }
+        if (soundToggleBtn) {
+            soundToggleBtn.setAttribute('aria-label', soundEnabled ? 'Mute Sound' : 'Enable Sound');
+            soundToggleBtn.setAttribute('title', soundEnabled ? 'Mute Sound' : 'Enable Sound');
+        }
     }
 
     // Render SVG crack paths based on current tap count
@@ -634,6 +660,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
     autoSliceBtn.addEventListener('click', () => {
         instantSlice();
+    });
+
+    soundToggleBtn.addEventListener('click', () => {
+        soundEnabled = !soundEnabled;
+        saveSoundPreference();
+        updateUI();
+        if (soundEnabled) {
+            playSound(1.0, false, false);
+        }
     });
 
     nextMelonBtn.addEventListener('click', () => {
