@@ -278,14 +278,30 @@ body {
     display: none;
 }
 
+        .classic-level-display {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #d7f2cf;
+        }
+        .classic-level-display.hidden {
+            display: none;
+        }
+        .classic-level-display strong {
+            font-family: 'Fredoka', sans-serif;
+            font-size: 1rem;
+            color: var(--accent);
+        }
+
 .timer-display, .combo-display, .mode-hint-display {
     display: flex;
     align-items: center;
     gap: 6px;
 }
 
-.timer-display.hidden,
-.mode-hint-display.hidden {
+.timer-display.hidden, .mode-hint-display.hidden {
     display: none;
 }
 

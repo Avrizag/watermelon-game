@@ -26,6 +26,10 @@
                 <p class="subtitle">Tap, crack, and slice your way to juicy victory!</p>
             </div>
             <div class="stats-card">
+                <div class="stat-item" id="classic-level-stat" style="display: block;">
+                    <span class="stat-label">Level</span>
+                    <span id="classic-level-counter" class="stat-value">1</span>
+                </div>
                 <div class="stat-item">
                     <span class="stat-label">Slices</span>
                     <span id="score-counter" class="stat-value">0</span>
@@ -68,12 +72,15 @@
                 </div>
             </div>
 
-            <!-- Timer / Mode Info Bar -->
+            <!-- Mode Status Bar / Classic Level Bar -->
             <div id="mode-status-bar" class="mode-status-bar">
                 <div id="timer-display" class="timer-display hidden">
                     <span class="timer-icon">⏳</span> Time Left: <strong id="timer-countdown">30</strong>s
                 </div>
-                <div id="mode-hint-display" class="mode-hint-display">
+                <div id="classic-level-display" class="classic-level-display">
+                    <span>🍉</span> Classic Level: <strong id="classic-level-display-num">1</strong> (Target: <strong id="classic-max-taps-display">30</strong> Taps)
+                </div>
+                <div id="mode-hint-display" class="mode-hint-display hidden">
                     <span>🎯</span> <span id="mode-hint-text">Classic: Catch &amp; Smash!</span>
                 </div>
                 <div class="combo-display">

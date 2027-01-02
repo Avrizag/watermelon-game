@@ -16,7 +16,7 @@ MelonMash! offers multiple engaging game modes (Classic Arcade, Time Attack, Cha
 ## 3. Game Modes & Tools
 
 - **Game Modes**:
-  - `classic`: Standard 30-tap cracking gameplay with streak tracking.
+  - `classic`: Standard progressive level-based cracking gameplay starting at Level 1 (30 taps), scaling up 10 taps per level (`maxTaps = 30 + (classicLevel - 1) * 10`) every 3 sliced watermelons. Other modes (`timer`, `chaos`, `combo`) remain fixed at 30 taps without leveling.
   - `timer`: 30-second Ticking Timer mode where successful slices add +3s bonus time.
   - `chaos`: Obstacle mode where rotten melons (`#rotten-badge`) appear periodically; tapping them deducts points and resets the streak.
   - `combo`: Speed bonus mode with a multiplier that grows with consecutive quick slices.
@@ -28,7 +28,7 @@ MelonMash! offers multiple engaging game modes (Classic Arcade, Time Attack, Cha
 
 ## 4. State & `localStorage` Persistence
 
-- **Game State (`melonmash_game_state_v2`)**: Stores score, streak, current taps, active tool, active mode, and combo multiplier as a JSON object in `localStorage`.
+- **Game State (`melonmash_game_state_v2`)**: Stores score, streak, current taps, active tool, active mode, combo multiplier, classicLevel, and classicSlices as a JSON object in `localStorage`.
 - **Sound Preference (`melonmash_sound_enabled`)**: Stores a boolean (`true`/`false`) representing whether sound effects are enabled. Defaults to `true` (sound on) if not set. Restores button visual state (`🔊`/`🔇`) and mutes or enables Web Audio synthesis instantly on page load.
 - **Time Attack Best Result (`melonmash_time_attack_best`)**: Stores the highest number of watermelons successfully sliced within a single 30-second Time Attack round as an integer in `localStorage`.
 

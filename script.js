@@ -45,7 +45,9 @@ document.addEventListener('DOMContentLoaded', () => {
             currentTaps: 0,
             activeTool: 'fist',
             activeMode: 'classic',
-            comboMultiplier: 1
+            comboMultiplier: 1,
+            classicLevel: 1,
+            classicSlices: 0
         };
 
         const saved = localStorage.getItem(STATE_KEY);
@@ -53,11 +55,25 @@ document.addEventListener('DOMContentLoaded', () => {
             try {
                 const parsed = JSON.parse(saved);
                 const multiplier = Number(parsed.comboMultiplier);
-                return {
+                const level = Number(parsed.classicLevel);
+                const slices = Number(parsed.classicSlices);
+                const state = {
                     ...defaultState,
                     ...parsed,
-                    comboMultiplier: Number.isFinite(multiplier) && multiplier >= 1 ? multiplier : 1
+                    comboMultiplier: Number.isFinite(multiplier) && multiplier >= 1 ? multiplier : 1,
+                    classicLevel: Number.isFinite(level) && level >= 1 ? level : 1,
+                    classicSlices: Number.isFinite(slices) && slices >= 0 ? slices : 0
                 };
+                // Check if reloading while a classic melon was already sliced
+                if (state.activeMode === 'classic') {
+                    const maxTaps = 30 + (state.classicLevel - 1) * 10;
+                    if (state.currentTaps >= maxTaps) {
+                        state.classicSlices = (state.classicSlices || 0) + 1;
+                        state.classicLevel = Math.floor(state.classicSlices / 3) + 1;
+                        state.currentTaps = 0;
+                    }
+                }
+                return state;
             } catch (e) {
                 console.error("Failed to parse saved state", e);
             }
@@ -134,7 +150,14 @@ document.addEventListener('DOMContentLoaded', () => {
         bomb: { name: 'Juicy Bomb', emoji: '💣', tapPower: 15, soundPitch: 0.4, isBomb: true }
     };
 
-    // Mode display names and hints
+    // Helper function to get max taps for current mode
+    function getMaxTapsForCurrentMode() {
+        if (gameState.activeMode === 'classic') {
+            const level = gameState.classicLevel || 1;
+            return 30 + (level - 1) * 10;
+        }
+        return 30;
+    }
     const modeNames = {
         classic: 'Classic Arcade',
         timer: 'Time Attack (30s)',
@@ -247,7 +270,7 @@ document.addEventListener('DOMContentLoaded', () => {
         streakCounter.textContent = gameState.streak;
 
         const currentTaps = gameState.currentTaps;
-        const maxTaps = 30;
+        const maxTaps = getMaxTapsForCurrentMode();
         const progressPercent = Math.min(100, (currentTaps / maxTaps) * 100);
 
         tapProgressText.textContent = `${currentTaps} / ${maxTaps} Taps`;
@@ -257,6 +280,23 @@ document.addEventListener('DOMContentLoaded', () => {
         activeModeBadge.textContent = modeNames[gameState.activeMode] || 'Classic Arcade';
         modeStatusBar.classList.remove('hidden');
 
+        const classicLevelCounter = document.getElementById('classic-level-counter');
+        const classicLevelStat = document.getElementById('classic-level-stat');
+        const classicLevelDisplay = document.getElementById('classic-level-display');
+        const classicLevelDisplayNum = document.getElementById('classic-level-display-num');
+        const classicMaxTapsDisplay = document.getElementById('classic-max-taps-display');
+
+        if (gameState.activeMode === 'classic') {
+            if (classicLevelStat) classicLevelStat.style.display = 'block';
+            if (classicLevelCounter) classicLevelCounter.textContent = gameState.classicLevel || 1;
+            if (classicLevelDisplay) classicLevelDisplay.classList.remove('hidden');
+            if (classicLevelDisplayNum) classicLevelDisplayNum.textContent = gameState.classicLevel || 1;
+            if (classicMaxTapsDisplay) classicMaxTapsDisplay.textContent = maxTaps;
+        } else {
+            if (classicLevelStat) classicLevelStat.style.display = 'none';
+            if (classicLevelDisplay) classicLevelDisplay.classList.add('hidden');
+        }
+
         if (gameState.activeMode === 'timer') {
             timerDisplay.classList.remove('hidden');
             modeHintDisplay.classList.add('hidden');
@@ -265,38 +305,43 @@ document.addEventListener('DOMContentLoaded', () => {
             if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
         } else {
             timerDisplay.classList.add('hidden');
-            modeHintDisplay.classList.remove('hidden');
-            modeHintText.textContent = modeHints[gameState.activeMode] || modeHints.classic;
+            if (gameState.activeMode !== 'classic') {
+                modeHintDisplay.classList.remove('hidden');
+                modeHintText.textContent = modeHints[gameState.activeMode] || modeHints.classic;
+            } else {
+                modeHintDisplay.classList.add('hidden');
+            }
             if (timeAttackRoundStat) timeAttackRoundStat.style.display = 'none';
         }
 
         comboMultiplierText.textContent = `${comboMultiplier}x`;
 
-        // Update Stage & Title
+        // Update Stage & Title proportional thresholds based on maxTaps
+        const ratio = currentTaps / maxTaps;
         if (currentTaps === 0) {
-            stageTitle.textContent = isRotten ? "🤢 ROTTEN MELON!" : "Whole Watermelon";
+            stageTitle.textContent = isRotten ? "🤢 ROTTEN MELON!" : (gameState.activeMode === 'classic' ? `Classic Level ${gameState.classicLevel || 1}` : "Whole Watermelon");
             btnText.textContent = isRotten ? "AVOID ROTTEN!" : "TAP WATERMELON!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
-            renderCracks(0);
-        } else if (currentTaps < 10) {
-            stageTitle.textContent = "Fresh Watermelon";
+            renderCracks(currentTaps, maxTaps);
+        } else if (ratio < 0.33) {
+            stageTitle.textContent = gameState.activeMode === 'classic' ? `Level ${gameState.classicLevel || 1} - Fresh` : "Fresh Watermelon";
             btnText.textContent = "KEEP TAPPING!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
-            renderCracks(currentTaps);
-        } else if (currentTaps < 20) {
-            stageTitle.textContent = "Cracking Melons";
+            renderCracks(currentTaps, maxTaps);
+        } else if (ratio < 0.66) {
+            stageTitle.textContent = gameState.activeMode === 'classic' ? `Level ${gameState.classicLevel || 1} - Cracking` : "Cracking Melons";
             btnText.textContent = "SMASH HARDER!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
-            renderCracks(currentTaps);
-        } else if (currentTaps < 30) {
-            stageTitle.textContent = "Almost Split Open!";
+            renderCracks(currentTaps, maxTaps);
+        } else if (ratio < 1.0) {
+            stageTitle.textContent = gameState.activeMode === 'classic' ? `Level ${gameState.classicLevel || 1} - Almost Split!` : "Almost Split Open!";
             btnText.textContent = "FINAL STRETCH!";
             watermelonWhole.classList.remove('hidden');
             watermelonPieces.classList.add('hidden');
-            renderCracks(currentTaps);
+            renderCracks(currentTaps, maxTaps);
         } else {
             stageTitle.textContent = "Sliced Open! 🎉";
             btnText.textContent = "WATERMELON SLICED!";
@@ -327,10 +372,12 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    // Render SVG crack paths based on current tap count
-    function renderCracks(taps) {
+    // Render SVG crack paths proportional to maxTaps across crackPaths.length
+    function renderCracks(taps, maxTaps) {
         crackLayer.innerHTML = '';
-        for (let i = 0; i < Math.min(taps, crackPaths.length); i++) {
+        if (taps <= 0) return;
+        const numCracksToRender = Math.min(crackPaths.length, Math.ceil((taps / maxTaps) * crackPaths.length));
+        for (let i = 0; i < numCracksToRender; i++) {
             const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
             path.setAttribute('d', crackPaths[i]);
             path.setAttribute('class', 'crack-path');
@@ -340,7 +387,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Handle Tap Action
     function handleTap(event) {
-        if (gameState.currentTaps >= 30 || !celebrationModal.classList.contains('hidden')) return;
+        const maxTaps = getMaxTapsForCurrentMode();
+        if (gameState.currentTaps >= maxTaps || !celebrationModal.classList.contains('hidden')) return;
 
         // Check Rotten Melon obstacle in Chaos mode
         if (isRotten) {
@@ -358,10 +406,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const tool = tools[gameState.activeTool];
         const power = tool.tapPower;
 
-        gameState.currentTaps = Math.min(30, gameState.currentTaps + power);
+        gameState.currentTaps = Math.min(maxTaps, gameState.currentTaps + power);
         gameState.streak += 1;
 
-        const isWinningTap = gameState.currentTaps >= 30;
+        const isWinningTap = gameState.currentTaps >= maxTaps;
 
         if (tool.isBomb) {
             playSound(tool.soundPitch, isWinningTap, true);
@@ -396,14 +444,9 @@ document.addEventListener('DOMContentLoaded', () => {
         updateUI();
     }
 
-    // Timer Mode Controller Functions
-    function startTimerMode() {
-        stopTimerMode();
-        timeLeft = 30;
-        timeAttackRoundSliced = 0;
-        if (roundScoreCounter) roundScoreCounter.textContent = timeAttackRoundSliced;
-        timerCountdown.textContent = timeLeft;
-
+    // Shared Timer Interval Starter for Time Attack
+    function startTimerInterval() {
+        if (timerInterval) return;
         timerInterval = setInterval(() => {
             timeLeft = Math.max(0, timeLeft - 1);
             timerCountdown.textContent = timeLeft;
@@ -436,7 +479,8 @@ document.addEventListener('DOMContentLoaded', () => {
             const nextCheckTime = 4000 + Math.random() * 5000;
             rottenTimeout = setTimeout(() => {
                 if (gameState.activeMode !== 'chaos') return;
-                if (gameState.currentTaps < 30 && celebrationModal.classList.contains('hidden')) {
+                const maxTaps = getMaxTapsForCurrentMode();
+                if (gameState.currentTaps < maxTaps && celebrationModal.classList.contains('hidden')) {
                     isRotten = true;
                     updateUI();
 
@@ -669,8 +713,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // Instant Slice Action
     function instantSlice() {
-        if (gameState.currentTaps >= 30 || !celebrationModal.classList.contains('hidden')) return;
-        gameState.currentTaps = 30;
+        const maxTaps = getMaxTapsForCurrentMode();
+        if (gameState.currentTaps >= maxTaps || !celebrationModal.classList.contains('hidden')) return;
+        gameState.currentTaps = maxTaps;
         gameState.score += (1 * comboMultiplier);
         comboMultiplier += 1;
         gameState.streak += 5;
@@ -720,7 +765,13 @@ document.addEventListener('DOMContentLoaded', () => {
         btn.addEventListener('click', () => {
             const modeName = btn.dataset.mode;
             gameState.activeMode = modeName;
-            gameState.currentTaps = 0;
+            
+            // Clamp or reset currentTaps cleanly when switching modes (e.g. if currentTaps >= newMaxTaps)
+            const newMaxTaps = getMaxTapsForCurrentMode();
+            if (gameState.currentTaps >= newMaxTaps) {
+                gameState.currentTaps = 0;
+            }
+
             comboMultiplier = 1;
             isRotten = false;
             stopTimerMode();
@@ -760,6 +811,11 @@ document.addEventListener('DOMContentLoaded', () => {
     nextMelonBtn.addEventListener('click', () => {
         clearActiveTimers();
 
+        if (gameState.activeMode === 'classic') {
+            gameState.classicSlices = (gameState.classicSlices || 0) + 1;
+            gameState.classicLevel = Math.floor(gameState.classicSlices / 3) + 1;
+        }
+
         gameState.currentTaps = 0;
         isRotten = false;
 
@@ -770,20 +826,7 @@ document.addEventListener('DOMContentLoaded', () => {
             startTimerMode();
         } else if (gameState.activeMode === 'timer') {
             // Mid-round "Fresh Melon Ready!" click continuing active round without resetting round counter or timer
-            if (!timerInterval) {
-                timerInterval = setInterval(() => {
-                    timeLeft = Math.max(0, timeLeft - 1);
-                    timerCountdown.textContent = timeLeft;
-                    if (timeLeft <= 0) {
-                        stopTimerMode();
-                        comboMultiplier = 1;
-                        saveGameState();
-                        updateUI();
-                        showTapPopup(null, '⏱️ Time’s Up!');
-                        showCelebrationModal(true);
-                    }
-                }, 1000);
-            }
+            startTimerInterval();
         } else if (gameState.activeMode === 'chaos') {
             scheduleRottenCheck();
         }
@@ -821,7 +864,8 @@ document.addEventListener('DOMContentLoaded', () => {
             positionInitialized = true;
         }
 
-        const isActivePlay = gameState.currentTaps < 30 && celebrationModal.classList.contains('hidden');
+        const maxTaps = getMaxTapsForCurrentMode();
+        const isActivePlay = gameState.currentTaps < maxTaps && celebrationModal.classList.contains('hidden');
 
         if (isActivePlay) {
             let speedMultiplier = 1.0;
